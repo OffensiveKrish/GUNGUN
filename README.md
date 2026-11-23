@@ -1,321 +1,97 @@
-﻿<div align="center">
+﻿# Gungun (গুনগুন) Music
 
-<img src="https://raw.githubusercontent.com/OffensiveKrish/GUNGUN/main/fastlane/metadata/android/en-US/images/icon.png" alt="Gungun (গুনগুন) Music" width="180" />
-
-# Gungun (গুনগুন) Music
-
-### Premium Indian & Global Music Streaming Application
+### Premium Indian & Global Music Streaming Application for Android
 *Every Mood Has a Melody.*
 
-<br/>
+---
 
-[![Latest release](https://img.shields.io/github/v/release/OffensiveKrish/GUNGUN?style=for-the-badge&labelColor=0d1117)](https://github.com/OffensiveKrish/GUNGUN/releases)
-[![License](https://img.shields.io/github/license/OffensiveKrish/GUNGUN?style=for-the-badge&labelColor=0d1117)](https://github.com/OffensiveKrish/GUNGUN/blob/main/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/OffensiveKrish/GUNGUN/total?style=for-the-badge&labelColor=0d1117)](https://github.com/OffensiveKrish/GUNGUN/releases)
+[![Latest Release](https://img.shields.io/github/v/release/OffensiveKrish/GUNGUN?style=for-the-badge&color=2563eb)](https://github.com/OffensiveKrish/GUNGUN/releases)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/Security-Policy-success?style=for-the-badge)](SECURITY.md)
 
-<br/>
+---
 
+## 🎵 About Gungun Music
 
-
-
-<br/>
-
-[**Download**](#download-now) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**License**](#license)
-
-</div>
+**Gungun (গুনগুন) Music** is a fast, elegant, and ad-free music streaming application for Android built with Jetpack Compose and Material 3 design. It brings you seamless access to millions of songs, albums, and playlists worldwide with a rich, distraction-free listening experience.
 
 > [!NOTE]
-> **Open Source Release** - Gungun Music is a modern, fast, and feature-rich Android music player and streaming application built with Jetpack Compose and Material 3, distributed freely under the GNU General Public License v3.0 (GPLv3).
-
-> [!WARNING]
-> **Regional Restriction** - If YouTube Music is unavailable in your region, this app will not work without a **VPN or proxy** connecting to a supported region.
+> **Open Source & Free** — Gungun Music is 100% Free and Open Source Software (FOSS), distributed under the GNU General Public License v3.0 (GPLv3).
 
 ---
 
-<div align="center">
+## 📥 Download
 
-<h1><a id="screenshots"></a>Screenshots</h1>
+Get the official, signed Android APK directly from our GitHub Releases:
 
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_1.png" alt="Home screen" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_2.png" alt="Artist screen" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_3.png" alt="Recognize music screen" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_4.png" alt="Listen together screen" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_5.png" alt="Player screen" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/screenshots/screenshot_6.png" alt="Player lyrics screen" width="30%" />
+| Package | Download Link | Description |
+| :--- | :--- | :--- |
+| **Release APK** | [**Download Gungun Release APK (v2026.11.0)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.0.apk) | Recommended for all users (Optimized) |
+| **Debug APK** | [**Download Gungun Debug APK (v2026.11.0)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.0.apk) | Testing and development build |
 
-</div>
+All releases and version history can be found on the [GitHub Releases Page](https://github.com/OffensiveKrish/GUNGUN/releases).
 
 ---
 
-<div align="center">
+## ✨ Features
 
-<h1><a id="features"></a>Features</h1>
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-
-#### Playback
-- Stream any song or video from YouTube Music
-- Background playback
-- Download & cache for offline use
-- Skip silence
-- Sleep timer
-
-</td>
-    <td width="50%" valign="top">
-
-#### Audio
-- Audio normalization
-- Tempo & pitch control
-- Equalizer
-- Crossfade
-
-</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-
-#### Lyrics & Discovery
-- Live synced lyrics
-- AI-powered lyrics translation
-- Personalized quick picks
-- Search songs, albums, artists, videos, and playlists
-
-</td>
-    <td width="50%" valign="top">
-
-#### Library & Account
-- Full library management
-- Local playlists
-- Import playlists
-- Reorder songs in playlist or queue
-- YouTube Music account login
-- Sync songs, artists, albums, and playlists
-
-</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-
-#### Social
-- Listen together with friends in real-time
-- Last.fm integration for scrobbling
-- Safe Discord Rich Presence
-
-</td>
-    <td width="50%" valign="top">
-
-#### Interface
-- Home screen widget
-- Light / Dark / Black / Dynamic theme modes
-- Dynamic color + 19 preset color palettes
-- Built with Material 3
-
-</td>
-  </tr>
-</table>
-
-</div>
+- **Ad-Free Music Streaming**: Seamless audio and video streaming from YouTube Music.
+- **Background & Offline Playback**: Listen with your screen off, cache tracks, and download for offline listening.
+- **Material 3 Interface**: Beautiful dynamic theming adapting to your wallpaper and custom color palettes.
+- **Real-Time Synchronized Lyrics**: Word-by-word synced lyrics and multi-language translation.
+- **Audio Controls**: Built-in equalizer, audio normalization, tempo & pitch adjustment, crossfade, and silence skipping.
+- **Music Recognition**: Identify songs playing around you instantly.
+- **Listen Together**: Stream and enjoy music synchronously with friends in real-time.
+- **Library & Playlists**: Manage local and cloud playlists, import collections, and sync your music library.
+- **Sleep Timer**: Set automatic playback timers for peaceful bedtime listening.
 
 ---
 
-<div align="center">
+## 📋 Requirements
 
-<h1><a id="download-now"></a>Download Now</h1>
-
-<h2>Stable Release</h2>
-
-<table>
-  <tr>
-    <th align="center">Obtainium</th>
-    <th align="center">IzzyOnDroid</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/OffensiveKrish/GUNGUN/">
-        <img src="assets/badges/obtainium.svg" alt="Add Gungun to Obtainium" height="100">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://apt.izzysoft.de/fdroid/index/apk/com.gungun.music">
-        <img src="assets/badges/izzyondroid.svg" alt="Get Gungun on IzzyOnDroid" height="100">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <th align="center">OpenAPK</th>
-    <th align="center">GitHub</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/OffensiveKrish/GUNGUN/releases">
-        <img src="assets/badges/openapk.svg" alt="Get Gungun APK" height="100">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.0.apk">
-        <img src="assets/badges/github-stable.svg" alt="Get the stable Gungun release on GitHub" height="100">
-      </a>
-    </td>
-  </tr>
-</table>
-
-<h2>Nightly Build</h2>
-
-<table>
-  <tr>
-    <th align="center">GitHub</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.0.apk">
-        <img src="assets/badges/github-nightly.svg" alt="Get the Gungun debug build on GitHub" height="120">
-      </a>
-    </td>
-  </tr>
-</table>
-
-</div>
+- **Operating System**: Android 8.0 (API 26) or higher
+- **Internet Connection**: Required for online streaming and synchronization
 
 ---
 
-<div align="center">
+## 🛠️ Building from Source
 
-<h1><a id="faq"></a>FAQ</h1>
+To build Gungun Music locally:
 
-<h3>Got questions? Check out our <a href="https://github.com/OffensiveKrish/GUNGUN/issues">GitHub Issues</a> or Discussions for help and answers.</h3>
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/OffensiveKrish/GUNGUN.git
+   cd GUNGUN
+   ```
 
-</div>
+2. **Build with Gradle**:
+   ```bash
+   ./gradlew :app:assembleFossRelease
+   ```
+
+3. The generated APK will be located at:
+   `app/build/outputs/apk/universalFoss/release/app-universal-foss-release.apk`
 
 ---
 
-<div align="center">
+## 📄 License & Project Details
 
-
-
-</div>
-
----
-
-<div align="center">
-
-<h1><a id="license"></a>Open Source License & Project Info</h1>
-
-<h3>Gungun (গুনগুন) Music is 100% Free and Open Source Software (FOSS).</h3>
-
-- **License**: [GNU General Public License v3.0](LICENSE)
-- **Author & Brand Owner**: [Krishnendu Samanta (@OffensiveKrish)](https://github.com/OffensiveKrish)
+- **License**: [GNU General Public License v3.0 (GPLv3)](LICENSE)
+- **Author & Maintainer**: [Krishnendu Samanta (@OffensiveKrish)](https://github.com/OffensiveKrish)
+- **Email**: [krishsamanta1997@gmail.com](mailto:krishsamanta1997@gmail.com)
 - **Security Policy**: [SECURITY.md](SECURITY.md)
-- **Latest Release**: [v2026.11.0](https://github.com/OffensiveKrish/GUNGUN/releases/tag/v2026.11.0)
 
-</div>
+---
+
+## ⚖️ Disclaimer
+
+Gungun Music is an independent open-source client. This project is **not affiliated with, funded, authorized, endorsed by, or in any way associated** with YouTube, Google LLC, or any of their affiliates or subsidiaries. All trademarks, service marks, and trade names are the property of their respective owners.
 
 ---
 
 <div align="center">
 
-<h1>Special Thanks</h1>
-
-<h3>Gungun Music is built with incredible open-source technologies, modern Android components, and community-driven libraries.</h3>
-
-<h3>Main Inspirations</h3>
-
-<table>
-  <thead>
-    <tr>
-      <th align="center">Project</th>
-      <th align="center">Authors</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><strong>InnerTune</strong></td>
-      <td align="center"><a href="https://github.com/z-huang">Zion Huang</a> · <a href="https://github.com/Malopieds">Malopieds</a></td>
-    </tr>
-    <tr>
-      <td align="center"><strong>OuterTune</strong></td>
-      <td align="center"><a href="https://github.com/DD3Boh">Davide Garberi</a> · <a href="https://github.com/mikooomich">Michael Zh</a></td>
-    </tr>
-  </tbody>
-</table>
-
-<h3>Libraries & Integrations</h3>
-
-<table>
-  <thead>
-    <tr>
-      <th align="center">Project</th>
-      <th align="center">Contribution</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><a href="https://better-lyrics.boidu.dev"><strong>Better Lyrics</strong></a></td>
-      <td>Time-synced lyrics with word-by-word highlighting & YouTube Music integration</td>
-    </tr>
-    <tr>
-      <td align="center"><strong>Listen Together</strong></td>
-      <td>Real-time synchronized music streaming backend</td>
-    </tr>
-    <tr>
-      <td align="center"><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
-      <td>Music recognition feature & Shazam API integration</td>
-    </tr>
-    <tr>
-      <td align="center"><a href="https://github.com/ZemerTeam/zemer-cipher"><strong>zemer-cipher</strong></a></td>
-      <td>YouTube cipher deobfuscation and PoToken generation</td>
-    </tr>
-    <tr>
-      <td align="center"><a href="https://www.blacksmith.sh"><strong>Blacksmith</strong></a></td>
-      <td>High-performance GitHub Actions runners powering our CI</td>
-    </tr>
-  </tbody>
-</table>
-
-<br/>
-
-<a href="https://www.blacksmith.sh">
-  <img src="assets/blacksmith-powered.png" alt="CI powered by Blacksmith" width="280" />
-</a>
-
-<h3>We also thank the entire open-source community! For every library, tool, and API that powers this project.</h3>
-
-</div>
-
----
-
-<div align="center">
-
-<h1>Contributors</h1>
-
-<h3>This project wouldn't exist without these amazing people!</h3>
-
-<a href="https://github.com/OffensiveKrish/GUNGUN/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=OffensiveKrish/GUNGUN" alt="Contributors" />
-</a>
-
-</div>
-
----
-
-<div align="center">
-
-<h1>Disclaimer</h1>
-
-This project is **not affiliated with, funded, authorized, endorsed by, or in any way associated** with YouTube, Google LLC, or any of their affiliates and subsidiaries.
-
-All trademarks, service marks, and intellectual property rights referenced in this project belong to their respective owners.
-
-</div>
-
----
-
-<div align="center">
-
-<br/>
-
-**Developed & Maintained with ❤️ by [Krishnendu Samanta (OffensiveKrish)](https://github.com/OffensiveKrish)**  
+**Developed with ❤️ by [Krishnendu Samanta (OffensiveKrish)](https://github.com/OffensiveKrish)**  
 *Gungun (গুনগুন) Music — Every Mood Has a Melody.*
 
 </div>
