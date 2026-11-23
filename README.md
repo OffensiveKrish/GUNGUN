@@ -1,8 +1,8 @@
 ﻿<div align="center">
 
-<img src="fastlane/metadata/android/en-US/images/icon.png" alt="Gungun Music app icon" width="200" />
+<img src="https://raw.githubusercontent.com/OffensiveKrish/GUNGUN/main/fastlane/metadata/android/en-US/images/icon.png" alt="Gungun (গুনগুন) Music" width="180" />
 
-# Gungun (à¦—à§à¦¨à¦—à§à¦¨) Music
+# Gungun (গুনগুন) Music
 
 ### Premium Indian & Global Music Streaming Application
 *Every Mood Has a Melody.*
@@ -149,8 +149,8 @@
   </tr>
   <tr>
     <td align="center">
-      <a href="https://www.openapk.net/metrolist/com.gungun.music/">
-        <img src="assets/badges/openapk.svg" alt="Get Gungun on OpenAPK" height="100">
+      <a href="https://github.com/OffensiveKrish/GUNGUN/releases">
+        <img src="assets/badges/openapk.svg" alt="Get Gungun APK" height="100">
       </a>
     </td>
     <td align="center">
@@ -184,7 +184,7 @@
 
 <h1><a id="faq"></a>FAQ</h1>
 
-<h3>Got questions? Check out our <a href="https://metrolist.cc/#faq">FAQ page</a> for answers to the most common ones.</h3>
+<h3>Got questions? Check out our <a href="https://github.com/OffensiveKrish/GUNGUN/issues">GitHub Issues</a> or Discussions for help and answers.</h3>
 
 </div>
 
@@ -217,7 +217,7 @@
 
 <h1>Special Thanks</h1>
 
-<h3>Gungun Music stands on the shoulders of incredible open-source work, built upon the foundation of Metrolist and other open-source projects.</h3>
+<h3>Gungun Music is built with incredible open-source technologies, modern Android components, and community-driven libraries.</h3>
 
 <h3>Main Inspirations</h3>
 
@@ -231,11 +231,11 @@
   <tbody>
     <tr>
       <td align="center"><strong>InnerTune</strong></td>
-      <td align="center"><a href="https://github.com/z-huang">Zion Huang</a> Â· <a href="https://github.com/Malopieds">Malopieds</a></td>
+      <td align="center"><a href="https://github.com/z-huang">Zion Huang</a> · <a href="https://github.com/Malopieds">Malopieds</a></td>
     </tr>
     <tr>
       <td align="center"><strong>OuterTune</strong></td>
-      <td align="center"><a href="https://github.com/DD3Boh">Davide Garberi</a> Â· <a href="https://github.com/mikooomich">Michael Zh</a></td>
+      <td align="center"><a href="https://github.com/DD3Boh">Davide Garberi</a> · <a href="https://github.com/mikooomich">Michael Zh</a></td>
     </tr>
   </tbody>
 </table>
@@ -255,8 +255,8 @@
       <td>Time-synced lyrics with word-by-word highlighting & YouTube Music integration</td>
     </tr>
     <tr>
-      <td align="center"><a href="https://github.com/MetrolistGroup/metroserver"><strong>metroserver</strong></a></td>
-      <td>Listen-together real-time backend</td>
+      <td align="center"><strong>Listen Together</strong></td>
+      <td>Real-time synchronized music streaming backend</td>
     </tr>
     <tr>
       <td align="center"><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
@@ -303,7 +303,7 @@
 
 <h1>Disclaimer</h1>
 
-This project is **not affiliated with, funded, authorized, endorsed by, or in any way associated** with YouTube, Google LLC, Metrolist Group LLC, or any of their affiliates and subsidiaries.
+This project is **not affiliated with, funded, authorized, endorsed by, or in any way associated** with YouTube, Google LLC, or any of their affiliates and subsidiaries.
 
 All trademarks, service marks, and intellectual property rights referenced in this project belong to their respective owners.
 

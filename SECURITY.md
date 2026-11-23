@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="fastlane/metadata/android/en-US/images/icon.png" alt="Gungun Music Logo" width="120" />
+<img src="https://raw.githubusercontent.com/OffensiveKrish/GUNGUN/main/fastlane/metadata/android/en-US/images/icon.png" alt="Gungun (গুনগুন) Music Logo" width="140" />
 
 # Gungun (গুনগুন) Music — Security Policy
 
-**Brand:** Gungun Music  
+**Brand:** Gungun (গুনগুন) Music  
 **Author & Maintainer:** Krishnendu Samanta ([@OffensiveKrish](https://github.com/OffensiveKrish))  
 **Email:** [krishsamanta1997@gmail.com](mailto:krishsamanta1997@gmail.com)  
 **Repository:** [github.com/OffensiveKrish/GUNGUN](https://github.com/OffensiveKrish/GUNGUN)
