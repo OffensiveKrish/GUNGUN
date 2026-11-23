@@ -1,0 +1,231 @@
+﻿/**
+ * Gungun Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.gungun.music.ui.screens.settings
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.navigation.NavController
+import com.gungun.music.BuildConfig
+import com.gungun.music.LocalPlayerAwareWindowInsets
+import com.gungun.music.R
+import com.gungun.music.ui.component.IconButton
+import com.gungun.music.ui.component.Material3SettingsGroup
+import com.gungun.music.ui.component.Material3SettingsItem
+import com.gungun.music.ui.component.ReleaseNotesCard
+import com.gungun.music.ui.utils.backToMain
+import com.gungun.music.utils.Updater
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import com.gungun.innertube.YouTube
+import com.gungun.music.constants.AccountNameKey
+import com.gungun.music.constants.InnerTubeCookieKey
+import com.gungun.music.constants.UseLoginForBrowse
+import com.gungun.music.constants.YtmSyncKey
+import com.gungun.innertube.utils.parseCookieString
+import com.gungun.music.utils.rememberPreference
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    navController: NavController,
+    latestVersionName: String,
+) {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val hasAndroidAuto = remember {
+        try {
+            context.packageManager.getPackageInfo(
+                "com.google.android.projection.gearhead", 0
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, "")
+    val (accountName) = rememberPreference(AccountNameKey, "")
+    val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
+    val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
+    val isLoggedIn = remember(innerTubeCookie) {
+        "SAPISID" in parseCookieString(innerTubeCookie)
+    }
+
+    Column(
+        Modifier
+            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+    ) {
+        Spacer(
+            Modifier.windowInsetsPadding(
+                LocalPlayerAwareWindowInsets.current.only(
+                    WindowInsetsSides.Top
+                )
+            )
+        )
+
+        // Activity & Stats Section
+        Material3SettingsGroup(
+            title = stringResource(R.string.trending_stats),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.history),
+                    title = { Text(stringResource(R.string.history)) },
+                    description = { Text(stringResource(R.string.history_desc)) },
+                    onClick = { navController.navigate("history") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.stats),
+                    title = { Text(stringResource(R.string.trending_stats)) },
+                    description = { Text(stringResource(R.string.trending_stats_desc)) },
+                    onClick = { navController.navigate("stats") }
+                ),
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // User Interface Section
+        Material3SettingsGroup(
+            title = stringResource(R.string.settings_section_ui),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.palette),
+                    title = { Text(stringResource(R.string.appearance)) },
+                    onClick = { navController.navigate("settings/appearance") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Player & Content Section (moved up and combined with content)
+        Material3SettingsGroup(
+            title = stringResource(R.string.settings_section_player_content),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.play),
+                    title = { Text(stringResource(R.string.player_and_audio)) },
+                    onClick = { navController.navigate("settings/player") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.language),
+                    title = { Text(stringResource(R.string.content)) },
+                    onClick = { navController.navigate("settings/content") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.translate),
+                    title = { Text(stringResource(R.string.ai_lyrics_translation)) },
+                    onClick = { navController.navigate("settings/ai") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Android Auto Section — only shown if Android Auto is installed
+        if (hasAndroidAuto) {
+            Material3SettingsGroup(
+                title = "Android Auto",
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.ic_android_auto),
+                        title = { Text(stringResource(R.string.android_auto)) },
+                        onClick = { navController.navigate("settings/android_auto") }
+                    )
+                )
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+        
+        // Privacy & Security Section
+        Material3SettingsGroup(
+            title = stringResource(R.string.settings_section_privacy),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.security),
+                    title = { Text(stringResource(R.string.privacy)) },
+                    onClick = { navController.navigate("settings/privacy") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Storage & Data Section
+        Material3SettingsGroup(
+            title = stringResource(R.string.settings_section_storage),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.storage),
+                    title = { Text(stringResource(R.string.storage)) },
+                    onClick = { navController.navigate("settings/storage") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.restore),
+                    title = { Text(stringResource(R.string.backup_restore)) },
+                    onClick = { navController.navigate("settings/backup_restore") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // About Section
+        Material3SettingsGroup(
+            title = "About & Support",
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.info),
+                    title = { Text("About & Support") },
+                    description = { Text("App version, updates, license & disclosures") },
+                    onClick = { navController.navigate("settings/about") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    TopAppBar(
+        title = { Text(stringResource(R.string.settings)) },
+        navigationIcon = {
+            IconButton(
+                onClick = navController::navigateUp,
+                onLongClick = navController::backToMain
+            ) {
+                Icon(
+                    painterResource(R.drawable.arrow_back),
+                    contentDescription = null
+                )
+            }
+        }
+    )
+}
