@@ -15,12 +15,12 @@
 
 <br/>
 
-[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1117)](https://dsc.gg/metrolist)
-[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0d1117)](https://t.me/metrolistapp)
+
+
 
 <br/>
 
-[**Download**](#download-now) Â· [**Features**](#features) Â· [**Translate**](#translations) Â· [**FAQ**](#faq) Â· [**Support**](#support-the-project)
+[**Download**](#download-now) · [**Features**](#features) · [**Screenshots**](#screenshots) · [**License**](#license)
 
 </div>
 
@@ -133,13 +133,13 @@
   </tr>
   <tr>
     <td align="center">
-      <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
-        <img src="assets/badges/obtainium.svg" alt="Add Metrolist to Obtainium" height="100">
+      <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/OffensiveKrish/GUNGUN/">
+        <img src="assets/badges/obtainium.svg" alt="Add Gungun to Obtainium" height="100">
       </a>
     </td>
     <td align="center">
       <a href="https://apt.izzysoft.de/fdroid/index/apk/com.gungun.music">
-        <img src="assets/badges/izzyondroid.svg" alt="Get Metrolist on IzzyOnDroid" height="100">
+        <img src="assets/badges/izzyondroid.svg" alt="Get Gungun on IzzyOnDroid" height="100">
       </a>
     </td>
   </tr>
@@ -150,7 +150,7 @@
   <tr>
     <td align="center">
       <a href="https://www.openapk.net/metrolist/com.gungun.music/">
-        <img src="assets/badges/openapk.svg" alt="Get Metrolist on OpenAPK" height="100">
+        <img src="assets/badges/openapk.svg" alt="Get Gungun on OpenAPK" height="100">
       </a>
     </td>
     <td align="center">
@@ -192,17 +192,7 @@
 
 <div align="center">
 
-<h1><a id="translations"></a>Translations</h1>
 
-[![Translation status](https://img.shields.io/weblate/progress/metrolist?style=for-the-badge&labelColor=0d1117)](https://hosted.weblate.org/engage/metrolist/)
-
-<h3>We use Weblate to translate Metrolist. <a href="https://hosted.weblate.org/projects/Metrolist/">Help us bring Metrolist to more people!</a></h3>
-
-<a href="https://hosted.weblate.org/projects/Metrolist/">
-  <img src="https://hosted.weblate.org/widget/Metrolist/horizontal-auto.svg" alt="Translation status" />
-</a>
-
-<h3>Thank you! Every translation makes Metrolist a little more accessible to someone, somewhere in the world.</h3>
 
 </div>
 
@@ -210,23 +200,14 @@
 
 <div align="center">
 
-<h1><a id="support-the-project"></a>Support the Project</h1>
+<h1><a id="license"></a>Open Source License & Project Info</h1>
 
-<h3>Gungun Music is free and open-source under GPLv3.</h3>
+<h3>Gungun (গুনগুন) Music is 100% Free and Open Source Software (FOSS).</h3>
 
-#### Monero (XMR)
-
-<img src="assets/XMR.png" alt="Monero QR code" width="150" />
-
-```text
-44XjSELSWcgJTZiCKzjpCQWyXhokrH9RqH3rpp35FkSKi57T25hniHWHQNhLeXyFn3DDYqufmfRB1iEtENerZpJc7xJCcqt
-```
-
-#### Buy Me a Coffee
-
-<a href="https://www.buymeacoffee.com/mostafaalagamy">
-  <img src="assets/buymeacoffee.png" alt="Buy Me a Coffee" width="150" />
-</a>
+- **License**: [GNU General Public License v3.0](LICENSE)
+- **Author & Brand Owner**: [Krishnendu Samanta (@OffensiveKrish)](https://github.com/OffensiveKrish)
+- **Security Policy**: [SECURITY.md](SECURITY.md)
+- **Latest Release**: [v2026.11.0](https://github.com/OffensiveKrish/GUNGUN/releases/tag/v2026.11.0)
 
 </div>
 
@@ -310,8 +291,8 @@
 
 <h3>This project wouldn't exist without these amazing people!</h3>
 
-<a href="https://github.com/MetrolistGroup/Metrolist/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=MetrolistGroup/Metrolist" alt="Contributors" />
+<a href="https://github.com/OffensiveKrish/GUNGUN/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=OffensiveKrish/GUNGUN" alt="Contributors" />
 </a>
 
 </div>
@@ -334,8 +315,7 @@ All trademarks, service marks, and intellectual property rights referenced in th
 
 <br/>
 
-**Made with â¤ï¸ by [Mo Agamy](https://github.com/mostafaalagamy)**
-
-**This project stands with Palestine ðŸ‡µðŸ‡¸**
+**Developed & Maintained with ❤️ by [Krishnendu Samanta (OffensiveKrish)](https://github.com/OffensiveKrish)**  
+*Gungun (গুনগুন) Music — Every Mood Has a Melody.*
 
 </div>
