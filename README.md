@@ -154,7 +154,7 @@
       </a>
     </td>
     <td align="center">
-      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v13.7.0.apk">
+      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.0.apk">
         <img src="assets/badges/github-stable.svg" alt="Get the stable Gungun release on GitHub" height="100">
       </a>
     </td>
@@ -169,7 +169,7 @@
   </tr>
   <tr>
     <td align="center">
-      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v13.7.0.apk">
+      <a href="https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.0.apk">
         <img src="assets/badges/github-nightly.svg" alt="Get the Gungun debug build on GitHub" height="120">
       </a>
     </td>

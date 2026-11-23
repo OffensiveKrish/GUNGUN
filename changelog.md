@@ -1,4 +1,4 @@
----v13.7.0
+---v2026.11.0
 # KMP status update
 Metrolist-KMP remains in alpha, but tester feedback has been very positive. To try it, join our Discord and donate at least $1 to support development.
 

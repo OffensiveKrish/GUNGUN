@@ -1,6 +1,6 @@
-# Gungun (গুনগুন) Music v13.7.0 — Official Open Source Release
+# Gungun (গুনগুন) Music v2026.11.0 — Official Open Source Release
 
-**Release Tag:** `v13.7.0`  
+**Release Tag:** `v2026.11.0`  
 **License:** GNU General Public License v3.0 (GPLv3)  
 **Author:** Krishnendu Samanta ([@OffensiveKrish](https://github.com/OffensiveKrish))
 
@@ -40,8 +40,8 @@ Gungun Music is a premium, open-source streaming music player for Android built 
 
 | Package | Filename | Size | SHA-256 Checksum |
 | :--- | :--- | :--- | :--- |
-| **Production Release** | `Gungun-Music-Release-v13.7.0.apk` | 23.12 MB | `7755a3d2d96b835b18bbe0c0e8b809c743c3deaef68185f682175175dbfbaeb5` |
-| **Debug Build** | `Gungun-Music-Debug-v13.7.0.apk` | 49.59 MB | `d9dd379b3d52e7e41fb26d184f3531eca57aa06310f73416db10bcc70ff38c84` |
+| **Production Release** | `Gungun-Music-Release-v2026.11.0.apk` | 23.12 MB | `7755a3d2d96b835b18bbe0c0e8b809c743c3deaef68185f682175175dbfbaeb5` |
+| **Debug Build** | `Gungun-Music-Debug-v2026.11.0.apk` | 49.59 MB | `d9dd379b3d52e7e41fb26d184f3531eca57aa06310f73416db10bcc70ff38c84` |
 
 ---
 
