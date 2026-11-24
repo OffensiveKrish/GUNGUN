@@ -37,13 +37,32 @@ All releases and version history can be found on the [GitHub Releases Page](http
 
 - **Ad-Free Music Streaming**: Seamless audio and video streaming from YouTube Music.
 - **Background & Offline Playback**: Listen with your screen off, cache tracks, and download for offline listening.
+- **Indian Regional Discovery**: Native language filters for 17+ Indian languages (Bengali, Hindi, Tamil, Telugu, Punjabi, Malayalam, Kannada, Marathi, Gujarati, Bhojpuri, Assamese, Odia, Urdu, Sanskrit, Rajasthani, Haryanvi, and English).
+- **Curated Categorized Feeds**: Top Charts, Trending Songs, New Releases, Retro 90s, Bhakti & Devotional, and Romantic Melodies.
 - **Material 3 Interface**: Beautiful dynamic theming adapting to your wallpaper and custom color palettes.
 - **Real-Time Synchronized Lyrics**: Word-by-word synced lyrics and multi-language translation.
 - **Audio Controls**: Built-in equalizer, audio normalization, tempo & pitch adjustment, crossfade, and silence skipping.
-- **Music Recognition**: Identify songs playing around you instantly.
+- **Music Recognition**: Identify songs playing around you instantly using ambient audio fingerprinting.
 - **Listen Together**: Stream and enjoy music synchronously with friends in real-time.
 - **Library & Playlists**: Manage local and cloud playlists, import collections, and sync your music library.
 - **Sleep Timer**: Set automatic playback timers for peaceful bedtime listening.
+
+---
+
+## 📚 Documentation Index
+
+Explore our comprehensive technical and operational documentation:
+
+- 🏗️ **[Architecture Overview](docs/ARCHITECTURE.md)**: Clean architecture, data flow, reactive StateFlow, and module separation.
+- 📋 **[Feature Inventory](docs/FEATURES.md)**: Complete guide to all features, audio capabilities, and discovery mechanisms.
+- 🛠️ **[Build & Compilation Guide](docs/BUILD_GUIDE.md)**: Prerequisites, Gradle build commands, signing, and flavors (`foss`, `gms`, `izzy`).
+- 💻 **[Development Guide](docs/DEVELOPMENT.md)**: Coding standards, Compose recomposition rules, database migrations, and strings.
+- 🎵 **[Player Engine Deep Dive](docs/PLAYER_ENGINE.md)**: Media3/ExoPlayer architecture, cipher deobfuscation, PoToken, and DSP pipeline.
+- 🎨 **[Brand Guidelines](docs/BRANDING.md)**: Official name, native Bengali script, logo assets, and design principles.
+- 📱 **[Android Compatibility](docs/ANDROID_COMPATIBILITY.md)**: Android 8.0 through Android 15 compatibility, foreground services, and permissions.
+- 🔒 **[Privacy Policy](docs/PRIVACY.md)**: Zero trackers, no mandatory accounts, and transparent permissions.
+- 🤝 **[Contributing Guidelines](CONTRIBUTING.md)**: How to submit bug reports, feature requests, and Pull Requests.
+- 📝 **[Changelog](changelog.md)**: Release history and version highlights.
 
 ---
 
@@ -62,6 +81,7 @@ To build Gungun Music locally:
    ```bash
    git clone https://github.com/OffensiveKrish/GUNGUN.git
    cd GUNGUN
+   git submodule update --init --recursive
    ```
 
 2. **Build with Gradle**:

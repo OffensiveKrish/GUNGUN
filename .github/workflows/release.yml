@@ -123,8 +123,8 @@ jobs:
       - name: Build Release APK
         run: ./gradlew --console=plain assemble${{ matrix.variantName }}Release --warning-mode summary
         env:
-          METROLIST_APPLICATION_ID: com.gungun.music
-          METROLIST_APP_NAME: Gungun
+          GUNGUN_APPLICATION_ID: com.gungun.music
+          GUNGUN_APP_NAME: Gungun
           PULL_REQUEST: "false"
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
@@ -169,7 +169,7 @@ jobs:
       - name: Upload Signed APKs
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.variant == 'gms' && 'Gungun-with-Google-Cast' || matrix.variant == 'izzy' && 'Gungun-izzy' || 'Metrolist' }}
+          name: ${{ matrix.variant == 'gms' && 'Gungun-with-Google-Cast' || matrix.variant == 'izzy' && 'Gungun-izzy' || 'Gungun' }}
           path: app/build/outputs/apk/${{ matrix.variant }}/release/out/*.apk
 
   create-release:

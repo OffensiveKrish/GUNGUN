@@ -102,7 +102,6 @@ core.*
 *.bin
 .env
 app/src/main/java/com/gungun/music/listentogether/proto/*
-app/src/main/java/com/metrolist/music/listentogether/proto/*
 
 # FFTW third-party library build artifacts
 .build-fftw

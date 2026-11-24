@@ -17,8 +17,8 @@ class UpdaterTest {
               "body": null,
               "published_at": "2026-09-05T12:00:00Z",
               "assets": [{
-                "name": "Metrolist.apk",
-                "browser_download_url": "https://example.com/Metrolist.apk",
+                "name": "Gungun.apk",
+                "browser_download_url": "https://example.com/Gungun.apk",
                 "size": 42
               }]
             }
@@ -27,7 +27,7 @@ class UpdaterTest {
 
         assertEquals("1.2.3", release.versionName)
         assertEquals("", release.description)
-        assertEquals("https://example.com/Metrolist.apk", release.assets.single().downloadUrl)
+        assertEquals("https://example.com/Gungun.apk", release.assets.single().downloadUrl)
         assertNull(Updater.parseKmpRelease(response.replace("Metrolist.apk", "Metrolist-with-Google-Cast.apk")))
     }
 }

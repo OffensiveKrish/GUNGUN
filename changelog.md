@@ -37,7 +37,7 @@ This is a hotfix release to fix borked lyrics and media controller. We apologize
 ~ Gungun Team
 
 ---v13.6.2
-# THE FUTURE OF METROLIST
+# THE FUTURE OF GUNGUN
 Gungun KMP is almost ready. We are ironing out the remaining bugs and preparing for release, but it is still at least a couple of weeks away.
 
 # Major changes
@@ -67,7 +67,7 @@ Gungun KMP is almost ready. We are ironing out the remaining bugs and preparing 
 **Full Changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v13.6.1...v13.6.2
 
 ---v13.6.1
-# THE FUTURE OF METROLIST
+# THE FUTURE OF GUNGUN
 The new Kotlin Multiplatform version of Gungun is now in a good state, and we are aiming to release it within the next month. Until then, the current app will remain in maintenance mode and receive bug fixes and minor improvements.
 
 # Major changes

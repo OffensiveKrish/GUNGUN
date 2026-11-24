@@ -193,7 +193,7 @@ fun getExportFileUri(
 ): Uri = getFileUri(context, file)
 
 /**
- * Copy a generated export file into the public Documents/MetrolistExports folder using MediaStore (scoped storage).
+ * Copy a generated export file into the public Documents/GungunExports folder using MediaStore (scoped storage).
  * Returns the Uri to the public copy on success.
  */
 fun saveToPublicDocuments(
