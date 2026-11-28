@@ -91,6 +91,8 @@ import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.Material3SettingsGroup
 import com.gungun.music.ui.component.Material3SettingsItem
 import com.gungun.music.ui.utils.backToMain
+import com.gungun.music.utils.ReleaseInfo
+import com.gungun.music.utils.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -233,6 +235,12 @@ fun AboutScreen(
     var autoUpdateChecks by rememberSaveable { mutableStateOf(true) }
     var updateNotifications by rememberSaveable { mutableStateOf(true) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var latestRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var updateCheckError by remember { mutableStateOf<String?>(null) }
+    val updateAvailable =
+        latestRelease?.let { release ->
+            Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, release.tagName)
+        } == true
     var lastCheckedTime by rememberSaveable {
         mutableStateOf(SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date()))
     }
@@ -527,26 +535,66 @@ fun AboutScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val statusColor =
+                        when {
+                            updateAvailable -> MaterialTheme.colorScheme.primary
+                            updateCheckError != null -> MaterialTheme.colorScheme.error
+                            else -> Color(0xFF10B981)
+                        }
+                    val statusIcon =
+                        when {
+                            updateAvailable -> R.drawable.download
+                            updateCheckError != null -> R.drawable.error
+                            else -> R.drawable.check
+                        }
+                    val statusText =
+                        when {
+                            updateAvailable -> "Update available: ${latestRelease?.tagName}"
+                            updateCheckError != null -> "Could not check for updates"
+                            else -> "GUNGUN is up to date!"
+                        }
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF10B981).copy(alpha = 0.15f),
+                        color = statusColor.copy(alpha = 0.15f),
                         modifier = Modifier.size(28.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                painter = painterResource(R.drawable.check),
+                                painter = painterResource(statusIcon),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = Color(0xFF10B981)
+                                tint = statusColor
                             )
                         }
                     }
                     Text(
-                        text = "GUNGUN is up to date!",
+                        text = statusText,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF10B981)
+                        color = statusColor
                     )
+                }
+
+                if (updateAvailable && latestRelease != null) {
+                    val release = latestRelease!!
+                    val downloadTarget =
+                        release.assets.firstOrNull()?.downloadUrl
+                            ?: "https://github.com/$repoName/releases/tag/${release.tagName}"
+                    Button(
+                        onClick = { uriHandler.openUri(downloadTarget) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.download),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Download ${release.tagName}", fontWeight = FontWeight.Bold)
+                    }
                 }
 
                 // Check Again Button
@@ -554,14 +602,30 @@ fun AboutScreen(
                     onClick = {
                         if (!isCheckingUpdate) {
                             isCheckingUpdate = true
+                            updateCheckError = null
                             coroutineScope.launch {
-                                kotlinx.coroutines.delay(1000)
+                                val result = Updater.getLatestRelease(forceRefresh = true)
                                 lastCheckedTime = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date())
                                 isCheckingUpdate = false
-                                snackbarHostState.showSnackbar(
-                                    message = "GUNGUN is up to date! (v${BuildConfig.VERSION_NAME})",
-                                    duration = SnackbarDuration.Short
-                                )
+                                result.onSuccess { release ->
+                                    latestRelease = release
+                                    val hasUpdate = Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, release.tagName)
+                                    snackbarHostState.showSnackbar(
+                                        message =
+                                            if (hasUpdate) {
+                                                "Update available: ${release.tagName} (current: v${BuildConfig.VERSION_NAME})"
+                                            } else {
+                                                "GUNGUN is up to date! (v${BuildConfig.VERSION_NAME})"
+                                            },
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }.onFailure { error ->
+                                    updateCheckError = error.localizedMessage ?: "Failed to check updates"
+                                    snackbarHostState.showSnackbar(
+                                        message = "Failed to check for updates",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
                             }
                         }
                     },

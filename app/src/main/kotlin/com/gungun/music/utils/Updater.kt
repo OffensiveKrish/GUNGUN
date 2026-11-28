@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -99,6 +99,7 @@ object Updater {
             // Parse architecture and variant from filename
             val (arch, variant) = when {
                 name == "Gungun.apk" || name == "Metrolist.apk" -> "universal" to "foss"
+                name.startsWith("Gungun-Music-Release") && name.endsWith(".apk") -> "universal" to "foss"
                 name == "Gungun-with-Google-Cast.apk" || name == "Metrolist-with-Google-Cast.apk" -> "universal" to "gms"
                 name.startsWith("app-") && name.endsWith("-release.apk") -> {
                     val arch = name.removePrefix("app-").removeSuffix("-release.apk")
