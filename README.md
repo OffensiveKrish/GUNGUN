@@ -30,8 +30,8 @@ Get the official, signed Android APK directly from our GitHub Releases:
 
 | Package | Download Link | Description |
 | :--- | :--- | :--- |
-| **Release APK** | [**Download Gungun Release APK (v2026.11.1)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.1.apk) | Recommended for all users (Optimized) |
-| **Debug APK** | [**Download Gungun Debug APK (v2026.11.1)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.1.apk) | Testing and development build |
+| **Release APK** | [**Download Gungun Release APK (v2026.11.2)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.2.apk) | Recommended for all users (Optimized) |
+| **Debug APK** | [**Download Gungun Debug APK (v2026.11.2)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.2.apk) | Testing and development build |
 
 All releases and version history can be found on the [GitHub Releases Page](https://github.com/OffensiveKrish/GUNGUN/releases).
 
