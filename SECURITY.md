@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/OffensiveKrish/GUNGUN/main/fastlane/metadata/android/en-US/images/icon.png" alt="Gungun (গুনগুন) Music Logo" width="140" />
+<img src="assets/ic_launcher.png" alt="Gungun (গুনগুন) Music Logo" width="140" />
 
 # Gungun (গুনগুন) Music — Security Policy
 

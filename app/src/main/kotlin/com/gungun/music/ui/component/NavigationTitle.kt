@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -53,7 +53,7 @@ fun NavigationTitle(
     onPrevClick: (() -> Unit)? = null,
     onNextClick: (() -> Unit)? = null,
     showViewAll: Boolean? = null,
-    showNavigationArrows: Boolean = true,
+    showNavigationArrows: Boolean = false,
 ) {
     val shouldShowViewAll = showViewAll ?: (
         !title.equals("Top Picks", ignoreCase = true) &&

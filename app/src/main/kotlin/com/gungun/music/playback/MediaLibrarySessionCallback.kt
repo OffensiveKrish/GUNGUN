@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -105,6 +105,7 @@ constructor(
                 .add(MediaSessionConstants.CommandToggleShuffle)
                 .add(MediaSessionConstants.CommandToggleRepeatMode)
                 .add(MediaSessionConstants.CommandAddToTargetPlaylist)
+                .add(MediaSessionConstants.CommandClose)
                 .build(),
             connectionResult.availablePlayerCommands,
         )
@@ -125,6 +126,7 @@ constructor(
 
             MediaSessionConstants.ACTION_TOGGLE_REPEAT_MODE -> session.player.toggleRepeatMode()
             MediaSessionConstants.ACTION_ADD_TO_TARGET_PLAYLIST -> addToTargetPlaylist()
+            MediaSessionConstants.ACTION_CLOSE -> service.closeFromNotification()
         }
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }

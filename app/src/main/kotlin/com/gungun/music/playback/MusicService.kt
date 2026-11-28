@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -1716,12 +1716,6 @@ class MusicService :
             listOf(
                 CommandButton
                     .Builder()
-                    .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
-                    .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
-                    .setSessionCommand(CommandToggleShuffle)
-                    .build(),
-                CommandButton
-                    .Builder()
                     .setDisplayName(
                         getString(
                             if (isLiked == true) {
@@ -1733,6 +1727,18 @@ class MusicService :
                     ).setIconResId(if (isLiked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
                     .setSessionCommand(CommandToggleLike)
                     .setEnabled(currentSong.value != null)
+                    .build(),
+                CommandButton
+                    .Builder()
+                    .setDisplayName(getString(R.string.close))
+                    .setIconResId(R.drawable.close)
+                    .setSessionCommand(MediaSessionConstants.CommandClose)
+                    .build(),
+                CommandButton
+                    .Builder()
+                    .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
+                    .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+                    .setSessionCommand(CommandToggleShuffle)
                     .build(),
                 CommandButton
                     .Builder()
@@ -4458,9 +4464,21 @@ class MusicService :
      * players and late Media3 notification updates can otherwise resume audio or repost the
      * notification after the task is cleared.
      */
+    /**
+     * Stops playback and removes the media notification when triggered from the notification's
+     * close button, without permanently marking the task as cleared so in-app playback can resume.
+     */
+    fun closeFromNotification() {
+        stopPlaybackAndDismissNotification(releaseController = false)
+    }
+
     fun stopOnTaskClear() {
         if (taskCleared) return
         taskCleared = true
+        stopPlaybackAndDismissNotification(releaseController = true)
+    }
+
+    private fun stopPlaybackAndDismissNotification(releaseController: Boolean) {
         crossfadeJob?.cancel()
         crossfadeJob = null
         crossfadeMessage?.cancel()
@@ -4478,9 +4496,11 @@ class MusicService :
                 wasPlayingBeforeAudioFocusLoss = false
                 abandonAudioFocus()
             }
-        }.onFailure { Timber.tag(TAG).e(it, "Failed to stop playback on task clear") }
-        controllerFuture?.let { MediaController.releaseFuture(it) }
-        controllerFuture = null
+        }.onFailure { Timber.tag(TAG).e(it, "Failed to stop playback") }
+        if (releaseController) {
+            controllerFuture?.let { MediaController.releaseFuture(it) }
+            controllerFuture = null
+        }
         latestMediaNotification = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -1057,44 +1057,28 @@ class MainActivity : FragmentActivity() {
                                         actions = {
                                             IconButton(
                                                 onClick = { navController.navigate(Screens.Search.route) },
-                                                modifier =
-                                                    Modifier
-                                                        .size(38.dp)
-                                                        .background(
-                                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                                            shape = CircleShape,
-                                                        ),
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.search),
                                                     contentDescription = stringResource(R.string.search),
                                                     tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(22.dp),
                                                 )
                                             }
 
-                                            Spacer(Modifier.width(8.dp))
-
                                             IconButton(
                                                 onClick = { showMusicLanguagesDialog = true },
-                                                modifier =
-                                                    Modifier
-                                                        .size(38.dp)
-                                                        .background(
-                                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                                            shape = CircleShape,
-                                                        ),
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
+                                                    horizontalArrangement = Arrangement.Center,
                                                 ) {
                                                     Text(
                                                         text = "अ",
                                                         style = MaterialTheme.typography.titleMedium.copy(
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 15.sp,
-                                                            lineHeight = 16.sp
+                                                            lineHeight = 16.sp,
                                                         ),
                                                         color = MaterialTheme.colorScheme.onSurface,
                                                     )
@@ -1103,16 +1087,16 @@ class MainActivity : FragmentActivity() {
                                                         modifier = Modifier
                                                             .background(
                                                                 color = MaterialTheme.colorScheme.onSurface,
-                                                                shape = RoundedCornerShape(3.dp)
+                                                                shape = RoundedCornerShape(3.dp),
                                                             )
-                                                            .padding(horizontal = 2.5.dp, vertical = 0.5.dp)
+                                                            .padding(horizontal = 2.5.dp, vertical = 0.5.dp),
                                                     ) {
                                                         Text(
                                                             text = "A",
                                                             style = MaterialTheme.typography.labelSmall.copy(
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 fontSize = 10.sp,
-                                                                lineHeight = 11.sp
+                                                                lineHeight = 11.sp,
                                                             ),
                                                             color = if (useDarkTheme) Color.Black else Color.White,
                                                         )
@@ -1120,27 +1104,16 @@ class MainActivity : FragmentActivity() {
                                                 }
                                             }
 
-                                            Spacer(Modifier.width(8.dp))
-
                                             IconButton(
                                                 onClick = { navController.navigate("settings") },
-                                                modifier =
-                                                    Modifier
-                                                        .size(38.dp)
-                                                        .background(
-                                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                                            shape = CircleShape,
-                                                        ),
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.settings),
                                                     contentDescription = stringResource(R.string.settings),
                                                     tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(20.dp),
+                                                    modifier = Modifier.size(22.dp),
                                                 )
                                             }
-
-                                            Spacer(Modifier.width(4.dp))
                                         },
                                         scrollBehavior = topAppBarScrollBehavior,
                                         colors =

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -2282,18 +2282,19 @@ fun HomeScreen(
                             val sectionData = languageFeedSections.getOrNull(section.index)
                             if (sectionData != null) {
                                 item(key = "lang_feed_section_${section.index}_${sectionData.title}") {
-                                    val rowState = rememberLazyListState()
+                                    val sectionSongs = remember(sectionData.items) {
+                                        sectionData.items.filterIsInstance<SongItem>().distinctBy { it.id }
+                                    }
 
                                     NavigationTitle(
                                         title = sectionData.title,
                                         label = sectionData.label,
                                         onPlayAllClick = {
-                                            val songs = sectionData.items.filterIsInstance<SongItem>()
-                                            if (songs.isNotEmpty() && !isListenTogetherGuest) {
+                                            if (sectionSongs.isNotEmpty() && !isListenTogetherGuest) {
                                                 playerConnection.playQueue(
                                                     ListQueue(
                                                         title = sectionData.title,
-                                                        items = songs.map { it.toMediaItem() },
+                                                        items = sectionSongs.map { it.toMediaItem() },
                                                     ),
                                                 )
                                             }
@@ -2303,24 +2304,9 @@ fun HomeScreen(
                                             val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                                             navController.navigate("search/$encoded")
                                         },
-                                        onPrevClick = {
-                                            scope.launch {
-                                                val target = (rowState.firstVisibleItemIndex - 3).coerceAtLeast(0)
-                                                rowState.animateScrollToItem(target)
-                                            }
-                                        },
-                                        onNextClick = {
-                                            scope.launch {
-                                                val target = (rowState.firstVisibleItemIndex + 3).coerceAtMost(
-                                                    (sectionData.items.size - 1).coerceAtLeast(0)
-                                                )
-                                                rowState.animateScrollToItem(target)
-                                            }
-                                        },
                                     )
 
                                     LazyRow(
-                                        state = rowState,
                                         contentPadding =
                                             WindowInsets.systemBars
                                                 .only(WindowInsetsSides.Horizontal)
@@ -2328,7 +2314,48 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         items(sectionData.items, key = { "lang_feed_${section.index}_${it.id}" }) { item ->
-                                            ytGridItem(item)
+                                            if (item is SongItem && sectionSongs.size > 1) {
+                                                YouTubeGridItem(
+                                                    item = item,
+                                                    isActive = item.id == mediaMetadata?.id,
+                                                    isPlaying = isPlaying,
+                                                    coroutineScope = scope,
+                                                    thumbnailRatio = 1f,
+                                                    modifier =
+                                                        Modifier.combinedClickable(
+                                                            onClick = {
+                                                                if (!isListenTogetherGuest) {
+                                                                    if (item.id == mediaMetadata?.id) {
+                                                                        playerConnection.togglePlayPause()
+                                                                    } else {
+                                                                        val startIndex =
+                                                                            sectionSongs
+                                                                                .indexOfFirst { it.id == item.id }
+                                                                                .coerceAtLeast(0)
+                                                                        playerConnection.playQueue(
+                                                                            ListQueue(
+                                                                                title = sectionData.title,
+                                                                                items = sectionSongs.map { it.toMediaItem() },
+                                                                                startIndex = startIndex,
+                                                                            ),
+                                                                        )
+                                                                    }
+                                                                }
+                                                            },
+                                                            onLongClick = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                menuState.show {
+                                                                    YouTubeSongMenu(
+                                                                        song = item,
+                                                                        onDismiss = menuState::dismiss,
+                                                                    )
+                                                                }
+                                                            },
+                                                        ),
+                                                )
+                                            } else {
+                                                ytGridItem(item)
+                                            }
                                         }
                                     }
                                 }
@@ -2465,19 +2492,34 @@ fun HomeScreen(
                                                             .combinedClickable(
                                                                 onClick = {
                                                                     if (!isListenTogetherGuest) {
-                                                                        playerConnection.playQueue(
-                                                                            if (autoRadioQueue) {
-                                                                                YouTubeQueue(
-                                                                                    song.endpoint ?: WatchEndpoint(videoId = song.id),
-                                                                                    song.toMediaMetadata(),
-                                                                                )
-                                                                            } else {
-                                                                                ListQueue(
-                                                                                    title = song.title,
-                                                                                    items = listOf(song.toMediaItem())
-                                                                                )
-                                                                            }
-                                                                        )
+                                                                        if (song.id == mediaMetadata?.id) {
+                                                                            playerConnection.togglePlayPause()
+                                                                        } else {
+                                                                            val distinctSongs = sectionSongs.distinctBy { it.id }
+                                                                            val startIndex =
+                                                                                distinctSongs
+                                                                                    .indexOfFirst { it.id == song.id }
+                                                                                    .coerceAtLeast(0)
+                                                                            playerConnection.playQueue(
+                                                                                if (distinctSongs.size > 1) {
+                                                                                    ListQueue(
+                                                                                        title = sectionData.title,
+                                                                                        items = distinctSongs.map { it.toMediaItem() },
+                                                                                        startIndex = startIndex,
+                                                                                    )
+                                                                                } else if (autoRadioQueue) {
+                                                                                    YouTubeQueue(
+                                                                                        song.endpoint ?: WatchEndpoint(videoId = song.id),
+                                                                                        song.toMediaMetadata(),
+                                                                                    )
+                                                                                } else {
+                                                                                    ListQueue(
+                                                                                        title = song.title,
+                                                                                        items = listOf(song.toMediaItem()),
+                                                                                    )
+                                                                                },
+                                                                            )
+                                                                        }
                                                                     }
                                                                 },
                                                                 onLongClick = {
@@ -2682,9 +2724,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                },
-                onRecognitionClick = {
-                    navController.navigate("recognition")
                 },
             )
         }

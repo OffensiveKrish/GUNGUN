@@ -1,15 +1,12 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.gungun.music.ui.player
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,76 +30,72 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
-import com.gungun.music.BuildConfig
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
-import com.gungun.music.models.MediaMetadata
-import java.time.Instant
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeoutException
+
+internal enum class PlaybackErrorCategory {
+    NO_INTERNET,
+    TIMEOUT,
+    AGE_RESTRICTED,
+    UNAVAILABLE,
+    AUDIO_FORMAT,
+    GENERIC,
+}
 
 @Composable
 fun PlaybackError(
     error: PlaybackException,
     retry: () -> Unit,
 ) {
-    val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val streamClient by playerConnection.currentStreamClient.collectAsState()
     val isOnline by playerConnection.service.connectivityObserver.networkStatus.collectAsState()
-    val causes = remember(error) { error.causeChain() }
-    val rawErrorMessages =
-        remember(causes) {
-            causes.mapNotNull { it.message?.takeIf(String::isNotBlank) }.distinct()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+
+    val category =
+        remember(error, isOnline) {
+            classifyPlaybackError(
+                isOnline = isOnline,
+                errorCode = error.errorCode,
+                causeChain = error.causeChain(),
+            )
         }
-    val isExplicitRestricted =
-        rawErrorMessages.any {
-            it.contains("confirm your age", ignoreCase = true) ||
-                it.contains("age-restricted", ignoreCase = true) ||
-                it.contains("LOGIN_REQUIRED", ignoreCase = true) ||
-                it.contains("403", ignoreCase = true)
+
+    val iconRes =
+        when (category) {
+            PlaybackErrorCategory.NO_INTERNET -> R.drawable.offline
+            else -> R.drawable.error
         }
-    val isJobCancelled =
-        rawErrorMessages.any {
-            it.contains("job", ignoreCase = true) &&
-                (it.contains("cancelled", ignoreCase = true) ||
-                    it.contains("canceled", ignoreCase = true) ||
-                    it.contains("cancellat", ignoreCase = true))
+
+    val titleRes =
+        when (category) {
+            PlaybackErrorCategory.NO_INTERNET -> R.string.error_no_internet_connection
+            PlaybackErrorCategory.TIMEOUT -> R.string.error_timeout
+            PlaybackErrorCategory.AGE_RESTRICTED,
+            PlaybackErrorCategory.UNAVAILABLE,
+            PlaybackErrorCategory.AUDIO_FORMAT,
+            PlaybackErrorCategory.GENERIC,
+            -> R.string.error_playback_failed
         }
-    val guidance =
-        when {
-            isExplicitRestricted -> stringResource(R.string.error_explicit_login_recommended)
-            isJobCancelled -> stringResource(R.string.error_job_cancelled)
-            else -> null
-        }
-    val errorMessage =
-        playbackErrorMessages(
-            isOnline = isOnline,
-            offlineMessage = stringResource(R.string.error_offline_playback),
-            guidance = guidance,
-            rawErrorMessages = rawErrorMessages,
-        ).joinToString("\n").ifBlank { stringResource(R.string.error_unknown) }
-    val causeSummary =
-        remember(causes) {
-            causes
-                .drop(1)
-                .joinToString(" → ") { cause ->
-                    cause.javaClass.simpleName.ifBlank { cause.javaClass.name }
-                }
-        }
-    val errorCodeName = remember(error) { error.errorCodeName.removePrefix("ERROR_CODE_") }
-    val reportedAt = remember(error) { Instant.now() }
-    val errorReport =
-        remember(error, mediaMetadata, streamClient) {
-            buildPlaybackErrorReport(error, mediaMetadata, streamClient, reportedAt)
+
+    val messageRes =
+        when (category) {
+            PlaybackErrorCategory.NO_INTERNET -> R.string.error_offline_playback
+            PlaybackErrorCategory.TIMEOUT -> R.string.error_connection_timeout
+            PlaybackErrorCategory.AGE_RESTRICTED -> R.string.error_explicit_login_recommended
+            PlaybackErrorCategory.UNAVAILABLE -> R.string.error_playback_unavailable
+            PlaybackErrorCategory.AUDIO_FORMAT -> R.string.error_playback_format
+            PlaybackErrorCategory.GENERIC -> R.string.error_playback_generic
         }
 
     Column(
@@ -109,67 +104,45 @@ fun PlaybackError(
         modifier =
         Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Icon(
-            painter = painterResource(R.drawable.error),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(48.dp),
-        )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+            modifier = Modifier.size(64.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = stringResource(
-                if (isOnline) R.string.error_playback_failed else R.string.error_no_internet_connection,
-            ),
+            text = stringResource(titleRes),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.error,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = errorMessage,
+            text = stringResource(messageRes),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            maxLines = 3,
+            maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "Code: $errorCodeName (${error.errorCode})",
-            style =
-            MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center,
-        )
-
-        if (causeSummary.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = causeSummary,
-                style =
-                MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -192,20 +165,19 @@ fun PlaybackError(
                 Text(text = stringResource(R.string.retry))
             }
 
-            OutlinedButton(
-                onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Gungun Music Playback Error", errorReport))
-                },
-                shape = RoundedCornerShape(20.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.content_copy),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(text = stringResource(R.string.copy))
+            if (canSkipNext) {
+                OutlinedButton(
+                    onClick = playerConnection::seekToNext,
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.skip_next),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = stringResource(R.string.next))
+                }
             }
         }
     }
@@ -214,45 +186,84 @@ fun PlaybackError(
 internal fun Throwable.causeChain(): List<Throwable> =
     generateSequence(this) { it.cause }.take(8).toList()
 
-internal fun playbackErrorMessages(
+internal fun classifyPlaybackError(
     isOnline: Boolean,
-    offlineMessage: String,
-    guidance: String?,
-    rawErrorMessages: List<String>,
-): List<String> =
-    if (isOnline) (listOfNotNull(guidance) + rawErrorMessages).distinct() else listOf(offlineMessage)
-
-private fun buildPlaybackErrorReport(
-    error: PlaybackException,
-    mediaMetadata: MediaMetadata?,
-    streamClient: String?,
-    reportedAt: Instant,
-): String =
-    buildString {
-        appendLine("Gungun Music Playback Error Report")
-        appendLine("================================")
-        appendLine("Time: $reportedAt")
-        appendLine("App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        appendLine("Architecture: ${BuildConfig.ARCHITECTURE}")
-        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-        appendLine()
-        appendLine("Media")
-        appendLine("-----")
-        appendLine("Title: ${mediaMetadata?.title ?: "Unknown"}")
-        appendLine("Artists: ${mediaMetadata?.artists?.joinToString(", ") { it.name } ?: "Unknown"}")
-        appendLine("ID: ${mediaMetadata?.id ?: "Unknown"}")
-        appendLine("Link: ${mediaMetadata?.id?.let { "https://music.youtube.com/watch?v=$it" } ?: "Unknown"}")
-        appendLine("Stream client: ${streamClient ?: "Not resolved"}")
-        appendLine()
-        appendLine("Error")
-        appendLine("-----")
-        appendLine("Code: ${error.errorCodeName.removePrefix("ERROR_CODE_")} (${error.errorCode})")
-        error.causeChain().forEachIndexed { index, cause ->
-            appendLine("[$index] ${cause.javaClass.name}: ${cause.message ?: "(no message)"}")
-        }
-        appendLine()
-        appendLine("Stack trace")
-        appendLine("-----------")
-        append(error.stackTraceToString())
+    errorCode: Int,
+    causeChain: List<Throwable>,
+): PlaybackErrorCategory {
+    if (!isOnline) {
+        return PlaybackErrorCategory.NO_INTERNET
     }
+
+    val messages = causeChain.mapNotNull { it.message?.takeIf(String::isNotBlank) }
+
+    val isNetworkError =
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            causeChain.any { it is UnknownHostException || it is ConnectException } ||
+            messages.any {
+                it.contains("no network connection", ignoreCase = true) ||
+                    it.contains("no internet", ignoreCase = true) ||
+                    it.contains("unable to resolve host", ignoreCase = true)
+            }
+    if (isNetworkError) {
+        return PlaybackErrorCategory.NO_INTERNET
+    }
+
+    val isTimeout =
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+            causeChain.any { it is SocketTimeoutException || it is TimeoutException } ||
+            messages.any {
+                it.contains("timed out", ignoreCase = true) ||
+                    it.contains("timeout", ignoreCase = true)
+            }
+    if (isTimeout) {
+        return PlaybackErrorCategory.TIMEOUT
+    }
+
+    val isExplicitRestricted =
+        messages.any {
+            it.contains("confirm your age", ignoreCase = true) ||
+                it.contains("age-restricted", ignoreCase = true) ||
+                it.contains("LOGIN_REQUIRED", ignoreCase = true) ||
+                it.contains("403", ignoreCase = true)
+        }
+    if (isExplicitRestricted) {
+        return PlaybackErrorCategory.AGE_RESTRICTED
+    }
+
+    val isUnavailable =
+        errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+            errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+            messages.any { msg ->
+                (msg.contains("job", ignoreCase = true) &&
+                    (msg.contains("cancelled", ignoreCase = true) ||
+                        msg.contains("canceled", ignoreCase = true) ||
+                        msg.contains("cancellat", ignoreCase = true))) ||
+                    msg.contains("unavailable", ignoreCase = true) ||
+                    msg.contains("not available", ignoreCase = true)
+            }
+    if (isUnavailable) {
+        return PlaybackErrorCategory.UNAVAILABLE
+    }
+
+    if (errorCode in AUDIO_FORMAT_ERROR_CODES) {
+        return PlaybackErrorCategory.AUDIO_FORMAT
+    }
+
+    return PlaybackErrorCategory.GENERIC
+}
+
+private val AUDIO_FORMAT_ERROR_CODES =
+    setOf(
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+    )

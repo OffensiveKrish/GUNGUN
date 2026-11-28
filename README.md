@@ -1,13 +1,17 @@
-﻿# Gungun (গুনগুন) Music
+<div align="center">
+
+<img src="assets/ic_launcher.png" alt="Gungun (গুনগুন) Music Logo" width="120" />
+
+# Gungun (গুনগুন) Music
 
 ### Premium Indian & Global Music Streaming Application for Android
 *Every Mood Has a Melody.*
 
----
-
 [![Latest Release](https://img.shields.io/github/v/release/OffensiveKrish/GUNGUN?style=for-the-badge&color=2563eb)](https://github.com/OffensiveKrish/GUNGUN/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/Security-Policy-success?style=for-the-badge)](SECURITY.md)
+
+</div>
 
 ---
 
@@ -26,8 +30,8 @@ Get the official, signed Android APK directly from our GitHub Releases:
 
 | Package | Download Link | Description |
 | :--- | :--- | :--- |
-| **Release APK** | [**Download Gungun Release APK (v2026.11.0)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.0.apk) | Recommended for all users (Optimized) |
-| **Debug APK** | [**Download Gungun Debug APK (v2026.11.0)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.0.apk) | Testing and development build |
+| **Release APK** | [**Download Gungun Release APK (v2026.11.1)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.1.apk) | Recommended for all users (Optimized) |
+| **Debug APK** | [**Download Gungun Debug APK (v2026.11.1)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.1.apk) | Testing and development build |
 
 All releases and version history can be found on the [GitHub Releases Page](https://github.com/OffensiveKrish/GUNGUN/releases).
 

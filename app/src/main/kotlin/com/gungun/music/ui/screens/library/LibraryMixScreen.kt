@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Gungun Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -6,18 +6,23 @@
 package com.gungun.music.ui.screens.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -27,11 +32,13 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -47,12 +54,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -797,108 +809,91 @@ fun LibraryMixScreen(
                         headerContent()
                     }
 
-                    if (showLikedPlaylist) {
-                        item(
-                            key = "likedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = likedPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = {
-                                                navController.navigate("auto_playlist/liked")
-                                            },
-                                        ).animateItem(),
-                            )
+                    val quickAccessItems =
+                        buildList {
+                            if (showLikedPlaylist) {
+                                add(
+                                    QuickAccessSmartItem(
+                                        title = likedPlaylist.playlist.name,
+                                        iconRes = R.drawable.favorite,
+                                        gradientColors = listOf(Color(0xFFEC4899), Color(0xFF7C3AED)),
+                                        onClick = { navController.navigate("auto_playlist/liked") },
+                                    ),
+                                )
+                            }
+                            if (showDownloadedPlaylist) {
+                                add(
+                                    QuickAccessSmartItem(
+                                        title = downloadPlaylist.playlist.name,
+                                        iconRes = R.drawable.offline,
+                                        gradientColors = listOf(Color(0xFF10B981), Color(0xFF0D9488)),
+                                        onClick = { navController.navigate("auto_playlist/downloaded") },
+                                    ),
+                                )
+                            }
+                            if (showCachedPlaylists) {
+                                add(
+                                    QuickAccessSmartItem(
+                                        title = cachedPlaylist.playlist.name,
+                                        iconRes = R.drawable.cached,
+                                        gradientColors = listOf(Color(0xFFF59E0B), Color(0xFFEA580C)),
+                                        onClick = { navController.navigate("cache_playlist/cached") },
+                                    ),
+                                )
+                            }
+                            if (showTopPlaylists) {
+                                add(
+                                    QuickAccessSmartItem(
+                                        title = topPlaylist.playlist.name,
+                                        iconRes = R.drawable.trending_up,
+                                        gradientColors = listOf(Color(0xFF3B82F6), Color(0xFF06B6D4)),
+                                        onClick = { navController.navigate("top_playlist/$topSize") },
+                                    ),
+                                )
+                            }
+                            if (showUploadedPlaylists) {
+                                add(
+                                    QuickAccessSmartItem(
+                                        title = uploadedPlaylist.playlist.name,
+                                        iconRes = R.drawable.backup,
+                                        gradientColors = listOf(Color(0xFF8B5CF6), Color(0xFFEC4899)),
+                                        onClick = { navController.navigate("auto_playlist/uploaded") },
+                                    ),
+                                )
+                            }
                         }
-                    }
 
-                    if (showDownloadedPlaylist) {
+                    if (quickAccessItems.isNotEmpty()) {
                         item(
-                            key = "downloadedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
+                            key = "quick_access_smart_grid",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_PLAYLIST,
                         ) {
-                            PlaylistGridItem(
-                                playlist = downloadPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = {
-                                                navController.navigate("auto_playlist/downloaded")
-                                            },
-                                        )
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                         .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showCachedPlaylists) {
-                        item(
-                            key = "cachedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = cachedPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            navController.navigate("cache_playlist/cached")
-                                        },
-                                    )
-                                    .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showTopPlaylists) {
-                        item(
-                            key = "TopPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = topPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = {
-                                                navController.navigate("top_playlist/$topSize")
-                                            },
-                                        ).animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showUploadedPlaylists) {
-                        item(
-                            key = "uploadedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = uploadedPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            navController.navigate("auto_playlist/uploaded")
-                                        }.animateItem(),
-                            )
+                            ) {
+                                quickAccessItems.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        rowItems.forEach { item ->
+                                            QuickAccessLibraryCard(
+                                                item = item,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (rowItems.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -1069,13 +1064,68 @@ fun LibraryMixScreen(
             )
         }
 
-        Indicator(
-            isRefreshing = isRefreshing,
-            state = pullRefreshState,
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues()),
-        )
+        if (isRefreshing || pullRefreshState.distanceFraction > 0f) {
+            Indicator(
+                isRefreshing = isRefreshing,
+                state = pullRefreshState,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues()),
+            )
+        }
+    }
+}
+
+private data class QuickAccessSmartItem(
+    val title: String,
+    val iconRes: Int,
+    val gradientColors: List<Color>,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun QuickAccessLibraryCard(
+    item: QuickAccessSmartItem,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = item.onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.height(56.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))
+                        .background(Brush.linearGradient(item.gradientColors)),
+            ) {
+                Icon(
+                    painter = painterResource(item.iconRes),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 10.dp),
+            )
+        }
     }
 }
