@@ -98,9 +98,9 @@ object Updater {
             
             // Parse architecture and variant from filename
             val (arch, variant) = when {
-                name == "Gungun.apk" || name == "Metrolist.apk" -> "universal" to "foss"
-                name.startsWith("Gungun-Music-Release") && name.endsWith(".apk") -> "universal" to "foss"
-                name == "Gungun-with-Google-Cast.apk" || name == "Metrolist-with-Google-Cast.apk" -> "universal" to "gms"
+                name == "Gungun.apk" -> "universal" to "foss"
+                name.startsWith("Gungun-Music") && name.endsWith(".apk") -> "universal" to "foss"
+                name == "Gungun-with-Google-Cast.apk" -> "universal" to "gms"
                 name.startsWith("app-") && name.endsWith("-release.apk") -> {
                     val arch = name.removePrefix("app-").removeSuffix("-release.apk")
                     arch to "foss"
@@ -225,6 +225,9 @@ object Updater {
         return releaseInfo.assets
             .find { it.architecture == currentArch && it.variant == currentVariant }
             ?.downloadUrl
+            ?: releaseInfo.assets
+                .find { it.architecture == "universal" && it.variant == currentVariant }
+                ?.downloadUrl
     }
 
     /**
@@ -240,7 +243,7 @@ object Updater {
                 if (!shouldFetch && cachedReleaseInfo != null) {
                     val hasUpdate = isUpdateAvailable(
                         BuildConfig.BASE_VERSION_NAME,
-                        cachedReleaseInfo!!.versionName
+                        cachedReleaseInfo!!.tagName
                     )
                     return@runCatching cachedReleaseInfo!! to hasUpdate
                 }
@@ -250,7 +253,7 @@ object Updater {
                     val releaseInfo = result.getOrThrow()
                     val hasUpdate = isUpdateAvailable(
                         BuildConfig.BASE_VERSION_NAME,
-                        releaseInfo.versionName
+                        releaseInfo.tagName
                     )
                     releaseInfo to hasUpdate
                 } else {

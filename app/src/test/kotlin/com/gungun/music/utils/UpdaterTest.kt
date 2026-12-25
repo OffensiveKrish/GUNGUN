@@ -28,6 +28,15 @@ class UpdaterTest {
         assertEquals("1.2.3", release.versionName)
         assertEquals("", release.description)
         assertEquals("https://example.com/Gungun.apk", release.assets.single().downloadUrl)
-        assertNull(Updater.parseKmpRelease(response.replace("Metrolist.apk", "Metrolist-with-Google-Cast.apk")))
+        assertNull(Updater.parseKmpRelease(response.replace("Gungun.apk", "Gungun-with-Google-Cast.apk")))
+    }
+
+    @Test
+    fun comparesVersionTagsProperly() {
+        assertEquals(1, Updater.compareVersions("v2026.11.3", "2026.11.2"))
+        assertEquals(0, Updater.compareVersions("v2026.11.2", "2026.11.2"))
+        assertEquals(-1, Updater.compareVersions("2026.11.1", "v2026.11.2"))
+        assertEquals(true, Updater.isUpdateAvailable("2026.11.2", "v2026.11.3"))
+        assertEquals(false, Updater.isUpdateAvailable("2026.11.3", "v2026.11.3"))
     }
 }

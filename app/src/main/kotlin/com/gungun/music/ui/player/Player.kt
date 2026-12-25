@@ -780,26 +780,7 @@ fun BottomSheetPlayer(
         }
     }
 
-    // Auto-switch from repeat one to repeat all when song ends naturally
-    var previousMediaId by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(playbackState, mediaMetadata?.id) {
-        val currentId = mediaMetadata?.id
-
-        // Only switch from REPEAT_ONE to REPEAT_ALL when playback naturally ended
-        // (i.e., the player transitioned to ENDED state and then moved to next track).
-        // Do NOT switch on manual skips.
-        if (currentId != null &&
-            currentId != previousMediaId &&
-            previousMediaId != null &&
-            playbackState == Player.STATE_ENDED &&
-            repeatMode == Player.REPEAT_MODE_ONE &&
-            !isListenTogetherGuest) {
-            playerConnection.player.setRepeatMode(Player.REPEAT_MODE_ALL)
-        }
-
-        previousMediaId = currentId
-    }
+    // Track repeat mode normally without overriding REPEAT_MODE_ONE.
 
     // When casting, use Cast position/duration directly
     // But wait a bit after manual seeks to let Cast catch up
@@ -1020,10 +1001,10 @@ fun BottomSheetPlayer(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            painter = painterResource(R.drawable.small_icon),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(32.dp),
-                                            tint = textButtonColor.copy(alpha = 0.7f),
+                                            painter = painterResource(R.drawable.ic_gungun_mark),
+                                            contentDescription = stringResource(R.string.app_name),
+                                            modifier = Modifier.size(36.dp),
+                                            tint = textButtonColor.copy(alpha = 0.78f),
                                         )
                                     }
                                 } else {
@@ -1422,11 +1403,14 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(24.dp))
 
+            val safeSliderRange = 0f..(if (duration == C.TIME_UNSET || duration <= 0L) 0f else duration.toFloat())
+            val safeSliderValue = (sliderPosition ?: effectivePosition).toFloat().coerceIn(safeSliderRange)
+
             when (sliderStyle) {
                 SliderStyle.DEFAULT -> {
                     Slider(
-                        value = (sliderPosition ?: effectivePosition).toFloat(),
-                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                        value = safeSliderValue,
+                        valueRange = safeSliderRange,
                         onValueChange = {
                             if (!isListenTogetherGuest) {
                                 sliderPosition = it.toLong()
@@ -1455,22 +1439,27 @@ fun BottomSheetPlayer(
                 SliderStyle.WAVY -> {
                     if (squigglySlider) {
                         SquigglySlider(
-                            value = (sliderPosition ?: effectivePosition).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            value = safeSliderValue,
+                            valueRange = safeSliderRange,
+                            enabled = !isListenTogetherGuest,
                             onValueChange = {
-                                sliderPosition = it.toLong()
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition = it.toLong()
+                                }
                             },
                             onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition?.let {
+                                        if (isCasting) {
+                                            castHandler?.seekTo(it)
+                                            lastManualSeekTime = System.currentTimeMillis()
+                                        } else {
+                                            playerConnection.player.seekTo(it)
+                                        }
+                                        position = it
                                     }
-                                    position = it
+                                    sliderPosition = null
                                 }
-                                sliderPosition = null
                             },
                             modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
@@ -1478,22 +1467,27 @@ fun BottomSheetPlayer(
                         )
                     } else {
                         WavySlider(
-                            value = (sliderPosition ?: effectivePosition).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            value = safeSliderValue,
+                            valueRange = safeSliderRange,
+                            enabled = !isListenTogetherGuest,
                             onValueChange = {
-                                sliderPosition = it.toLong()
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition = it.toLong()
+                                }
                             },
                             onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition?.let {
+                                        if (isCasting) {
+                                            castHandler?.seekTo(it)
+                                            lastManualSeekTime = System.currentTimeMillis()
+                                        } else {
+                                            playerConnection.player.seekTo(it)
+                                        }
+                                        position = it
                                     }
-                                    position = it
+                                    sliderPosition = null
                                 }
-                                sliderPosition = null
                             },
                             colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
                             modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
@@ -1503,12 +1497,12 @@ fun BottomSheetPlayer(
                 }
 
                 SliderStyle.SLIM -> {
-                    val sliderValue = (sliderPosition ?: effectivePosition).toFloat()
-                    val sliderRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat())
-                    val sliderState = remember(sliderRange) {
-                        SliderState(value = sliderValue, trackRange = sliderRange)
+                    val sliderState = remember(safeSliderRange) {
+                        SliderState(value = safeSliderValue, trackRange = safeSliderRange)
                     }
-                    sliderState.value = sliderValue
+                    LaunchedEffect(safeSliderValue) {
+                        sliderState.value = safeSliderValue
+                    }
                     Slider(
                         state = sliderState,
                         onValueChange = {
@@ -1597,6 +1591,7 @@ fun BottomSheetPlayer(
                                     icon = R.drawable.shuffle,
                                     color = TextBackgroundColor,
                                     enabled = !isListenTogetherGuest,
+                                    contentDescription = stringResource(R.string.toggle_shuffle_desc),
                                     modifier =
                                         Modifier
                                             .size(28.dp)
@@ -1633,7 +1628,7 @@ fun BottomSheetPlayer(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.skip_previous),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.previous),
                                     modifier = Modifier.size(34.dp),
                                 )
                             }
@@ -1706,7 +1701,7 @@ fun BottomSheetPlayer(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.skip_next),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.next),
                                     modifier = Modifier.size(34.dp),
                                 )
                             }
@@ -1724,6 +1719,7 @@ fun BottomSheetPlayer(
                                         },
                                     color = TextBackgroundColor,
                                     enabled = !isListenTogetherGuest,
+                                    contentDescription = stringResource(R.string.toggle_repeat_desc),
                                     modifier =
                                         Modifier
                                             .size(28.dp)

@@ -120,6 +120,8 @@ fun AlbumScreen(
     val playlistId by viewModel.playlistId.collectAsStateWithLifecycle()
     val albumWithSongs by viewModel.albumWithSongs.collectAsStateWithLifecycle()
     val otherVersions by viewModel.otherVersions.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
     val hideVideoSongs by rememberPreference(key = HideVideoSongsKey, defaultValue = false)
 
@@ -430,7 +432,7 @@ fun AlbumScreen(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.more_options),
                                     )
                                 }
                             }
@@ -449,7 +451,10 @@ fun AlbumScreen(
                                             } else {
                                                 playerConnection.service.getAutomix(playlistId)
                                                 playerConnection.playQueue(
-                                                    LocalAlbumRadio(albumWithSongs, startIndex = index),
+                                                    LocalAlbumRadio(
+                                                        albumWithSongs.copy(songs = filteredSongs),
+                                                        startIndex = index,
+                                                    ),
                                                 )
                                             }
                                         }
@@ -514,7 +519,28 @@ fun AlbumScreen(
                             .padding(32.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    ContainedLoadingIndicator()
+                    if (error != null && !isLoading) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.album),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(56.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.failed_to_load),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            androidx.compose.material3.Button(onClick = viewModel::loadAlbum) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        }
+                    } else {
+                        ContainedLoadingIndicator()
+                    }
                 }
             }
         }
@@ -538,7 +564,7 @@ fun AlbumScreen(
                 IconButton(onClick = onExitSelectionMode) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.dismiss),
                     )
                 }
             } else {
@@ -548,7 +574,7 @@ fun AlbumScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.dismiss),
                     )
                 }
             }
@@ -583,7 +609,7 @@ fun AlbumScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.more_options),
                     )
                 }
             }

@@ -19,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,28 +81,24 @@ fun AppNavigationRail(
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
             val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
+            var suppressNextClick by remember { mutableStateOf(false) }
 
-            // Long press detection using InteractionSource
+            // Preserve standard onClick semantics for TalkBack/keyboard while supporting touch long-press.
             if (isSearchItem || isHomeHoldItem) {
                 LaunchedEffect(interactionSource) {
-                    var isLongClick = false
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
                             is PressInteraction.Press -> {
-                                isLongClick = false
-                                delay(if (isHomeHoldItem) 15_000L else viewConfiguration.longPressTimeoutMillis)
-                                isLongClick = true
+                                suppressNextClick = false
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                suppressNextClick = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
                             }
-                            is PressInteraction.Release -> {
-                                if (!isLongClick) {
-                                    onItemClick(screen, currentIsSelected)
-                                }
-                            }
                             is PressInteraction.Cancel -> {
-                                isLongClick = false
+                                suppressNextClick = false
                             }
+                            else -> Unit
                         }
                     }
                 }
@@ -109,10 +107,11 @@ fun AppNavigationRail(
             NavigationRailItem(
                 selected = isSelected,
                 onClick = {
-                    if (!isSearchItem && !isHomeHoldItem) {
+                    if (suppressNextClick) {
+                        suppressNextClick = false
+                    } else {
                         onItemClick(screen, currentIsSelected)
                     }
-                    // Long presses are handled via InteractionSource
                 },
                 interactionSource = interactionSource,
                 icon = {
@@ -161,28 +160,24 @@ fun AppNavigationBar(
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
             val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
+            var suppressNextClick by remember { mutableStateOf(false) }
 
-            // Long press detection using InteractionSource
+            // Preserve standard onClick semantics for TalkBack/keyboard while supporting touch long-press.
             if (isSearchItem || isHomeHoldItem) {
                 LaunchedEffect(interactionSource) {
-                    var isLongClick = false
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
                             is PressInteraction.Press -> {
-                                isLongClick = false
-                                delay(if (isHomeHoldItem) 15_000L else viewConfiguration.longPressTimeoutMillis)
-                                isLongClick = true
+                                suppressNextClick = false
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                suppressNextClick = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
                             }
-                            is PressInteraction.Release -> {
-                                if (!isLongClick) {
-                                    onItemClick(screen, currentIsSelected)
-                                }
-                            }
                             is PressInteraction.Cancel -> {
-                                isLongClick = false
+                                suppressNextClick = false
                             }
+                            else -> Unit
                         }
                     }
                 }
@@ -191,10 +186,11 @@ fun AppNavigationBar(
             NavigationBarItem(
                 selected = isSelected,
                 onClick = {
-                    if (!isSearchItem && !isHomeHoldItem) {
+                    if (suppressNextClick) {
+                        suppressNextClick = false
+                    } else {
                         onItemClick(screen, currentIsSelected)
                     }
-                    // Long presses are handled via InteractionSource
                 },
                 interactionSource = interactionSource,
                 icon = {

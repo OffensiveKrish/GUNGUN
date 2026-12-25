@@ -157,6 +157,8 @@ fun ArtistScreen(
             viewModel.artistId,
             artistPage?.artist?.title ?: libraryArtist?.artist?.name.orEmpty(),
         ).ifEmpty { null }
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
     val librarySongs by viewModel.librarySongs.collectAsStateWithLifecycle()
     val libraryAlbums by viewModel.libraryAlbums.collectAsStateWithLifecycle()
     val isChannelSubscribed by viewModel.isChannelSubscribed.collectAsStateWithLifecycle()
@@ -202,6 +204,31 @@ fun ArtistScreen(
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
             if (artistPage == null && !showLocal) {
+                if (error != null && !isLoading) {
+                    item(key = "artist_error") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 96.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.person),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(56.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.failed_to_load),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            androidx.compose.material3.Button(onClick = viewModel::fetchArtistsFromYTM) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        }
+                    }
+                } else {
                 item(key = "shimmer") {
                     ShimmerHost(
                         modifier =
@@ -292,6 +319,7 @@ fun ArtistScreen(
                             ListItemPlaceHolder()
                         }
                     }
+                }
                 }
             } else {
                 item(key = "header") {
@@ -408,7 +436,7 @@ fun ArtistScreen(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.radio),
-                                                        contentDescription = null,
+                                                        contentDescription = stringResource(R.string.more_options),
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                     Spacer(modifier = Modifier.width(8.dp))
@@ -576,7 +604,7 @@ fun ArtistScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 },
@@ -592,7 +620,7 @@ fun ArtistScreen(
                                                         playerConnection.playQueue(
                                                             ListQueue(
                                                                 title = displayArtistName ?: "Unknown Artist",
-                                                                items = librarySongs.map { it.toMediaItem() },
+                                                                items = filteredLibrarySongs.map { it.toMediaItem() },
                                                                 startIndex = index,
                                                             ),
                                                         )
@@ -705,7 +733,7 @@ fun ArtistScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.more_options),
                                             )
                                         }
                                     },
@@ -1021,7 +1049,7 @@ fun ArtistScreen(
             ) {
                 Icon(
                     painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.dismiss),
                 )
             }
         },
@@ -1038,7 +1066,7 @@ fun ArtistScreen(
             ) {
                 Icon(
                     painterResource(R.drawable.link),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.share),
                 )
             }
         },

@@ -200,12 +200,12 @@ fun SettingsScreen(
 
         // About Section
         Material3SettingsGroup(
-            title = "About & Support",
+            title = stringResource(R.string.about_and_support),
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.info),
-                    title = { Text("About & Support") },
-                    description = { Text("App version, updates, license & disclosures") },
+                    title = { Text(stringResource(R.string.about_and_support)) },
+                    description = { Text(stringResource(R.string.about_and_support_desc)) },
                     onClick = { navController.navigate("settings/about") }
                 )
             )
@@ -223,7 +223,7 @@ fun SettingsScreen(
             ) {
                 Icon(
                     painterResource(R.drawable.arrow_back),
-                    contentDescription = null
+                    contentDescription = stringResource(R.string.dismiss)
                 )
             }
         }

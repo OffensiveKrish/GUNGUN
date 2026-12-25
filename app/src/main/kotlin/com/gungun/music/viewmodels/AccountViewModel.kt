@@ -53,6 +53,7 @@ class AccountViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     // Podcast host channels from YT Music library
     val podcastChannels = MutableStateFlow<List<ArtistItem>>(emptyList())
+    val podcastsLoaded = MutableStateFlow(false)
 
     // Selected content type for chips
     val selectedContentType = MutableStateFlow(AccountContentType.PLAYLISTS)
@@ -67,6 +68,7 @@ class AccountViewModel @Inject constructor(
                 .filterNot { it.id == "SE" }
                 .filterYoutubeShorts(hideYoutubeShorts)
         }.onFailure {
+            playlists.value = playlists.value ?: emptyList()
             reportException(it)
         }
     }
@@ -77,6 +79,7 @@ class AccountViewModel @Inject constructor(
             YouTube.library("FEmusic_liked_albums").completed().onSuccess {
                 albums.value = it.items.filterIsInstance<AlbumItem>()
             }.onFailure {
+                albums.value = albums.value ?: emptyList()
                 reportException(it)
             }
             YouTube.library("FEmusic_library_corpus_artists").completed().onSuccess {
@@ -86,6 +89,7 @@ class AccountViewModel @Inject constructor(
                     )
                 }
             }.onFailure {
+                artists.value = artists.value ?: emptyList()
                 reportException(it)
             }
         }
@@ -97,10 +101,14 @@ class AccountViewModel @Inject constructor(
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.libraryPodcastChannels().onSuccess {
-                podcastChannels.value = it.items.filterIsInstance<ArtistItem>()
-            }.onFailure {
-                reportException(it)
+            try {
+                YouTube.libraryPodcastChannels().onSuccess {
+                    podcastChannels.value = it.items.filterIsInstance<ArtistItem>()
+                }.onFailure {
+                    reportException(it)
+                }
+            } finally {
+                podcastsLoaded.value = true
             }
         }
 

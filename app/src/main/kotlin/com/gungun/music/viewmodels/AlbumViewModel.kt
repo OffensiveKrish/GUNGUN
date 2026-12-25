@@ -29,21 +29,31 @@ constructor(
 ) : ViewModel() {
     val albumId = savedStateHandle.get<String>("albumId")!!
     val playlistId = MutableStateFlow("")
+    val isLoading = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
     val albumWithSongs =
         database
             .albumWithSongs(albumId)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
 
+    private val db = database
+
     init {
+        loadAlbum()
+    }
+
+    fun loadAlbum() {
         viewModelScope.launch {
-            val album = database.album(albumId).first()
+            isLoading.value = true
+            error.value = null
+            val album = db.album(albumId).first()
             YouTube
                 .album(albumId)
                 .onSuccess {
                     playlistId.value = it.album.playlistId
                     otherVersions.value = it.otherVersions
-                    database.transaction {
+                    db.transaction {
                         if (album == null) {
                             insert(it)
                         } else {
@@ -51,13 +61,15 @@ constructor(
                         }
                     }
                 }.onFailure {
+                    error.value = it.message ?: "Failed to load"
                     reportException(it)
                     if (it.message?.contains("NOT_FOUND") == true) {
-                        database.query {
+                        db.query {
                             album?.album?.let(::delete)
                         }
                     }
                 }
+            isLoading.value = false
         }
     }
 }

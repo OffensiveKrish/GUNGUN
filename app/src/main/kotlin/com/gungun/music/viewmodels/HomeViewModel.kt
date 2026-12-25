@@ -71,8 +71,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlin.random.Random
 
@@ -108,7 +110,30 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
+    val isChipLoading = MutableStateFlow(false)
     val isRandomizing = MutableStateFlow(false)
+    val homeLoadFailed = MutableStateFlow(false)
+
+    val isOnline: StateFlow<Boolean> = networkConnectivity.networkStatus
+
+    val recentlyPlayed: StateFlow<List<Song>> =
+        run {
+            val today = LocalDate.now()
+            val todayStart = today.atStartOfDay()
+            val tomorrowStart = today.plusDays(1).atStartOfDay()
+            val yesterdayStart = today.minusDays(1).atStartOfDay()
+            val thisMondayStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay()
+            val lastMondayStart = thisMondayStart.minusWeeks(1)
+            database.historyEvents(
+                tomorrowStart = tomorrowStart,
+                todayStart = todayStart,
+                yesterdayStart = yesterdayStart,
+                thisMondayStart = thisMondayStart,
+                lastMondayStart = lastMondayStart,
+            ).map { events ->
+                events.map { it.song }.distinctBy { it.id }.take(20)
+            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        }
 
     private val quickPicksEnum = context.dataStore.data.map {
         it[QuickPicksKey].toEnum(QuickPicks.QUICK_PICKS)
@@ -267,9 +292,10 @@ class HomeViewModel @Inject constructor(
 	val showWrappedCard: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
         val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
         val seen = prefs[WrappedSeenKey] ?: false
-        val isBeforeDate = LocalDate.now().isBefore(LocalDate.of(2026, 2, 1))
+        val month = LocalDate.now().monthValue
+        val isWrappedWindow = month == 12 || month == 1
 
-        isBeforeDate && (!seen || showWrappedPref)
+        showWrappedPref || (isWrappedWindow && !seen)
     }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val wrappedSeen: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
@@ -479,6 +505,7 @@ class HomeViewModel @Inject constructor(
 
             launch(Dispatchers.IO) {
                 YouTube.home().onSuccess { page ->
+                    homeLoadFailed.value = false
                     homePage.value = page.copy(
                         sections = page.sections.mapNotNull { section ->
                             val filtered = section.items
@@ -489,7 +516,10 @@ class HomeViewModel @Inject constructor(
                             if (filtered.isEmpty()) null else section.copy(items = filtered)
                         }
                     )
-                }.onFailure { reportException(it) }
+                }.onFailure {
+                    homeLoadFailed.value = true
+                    reportException(it)
+                }
             }
 
             if (YouTube.cookie != null) {
@@ -631,22 +661,27 @@ class HomeViewModel @Inject constructor(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-            val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
+            isChipLoading.value = true
+            try {
+                val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
 
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = nextSections.sections.mapNotNull { section ->
-                    section.copy(items = section.items.filterOutNulls().filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
+                homePage.value = nextSections.copy(
+                    chips = homePage.value?.chips,
+                    sections = nextSections.sections.mapNotNull { section ->
+                        section.copy(items = section.items.filterOutNulls().filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
+                    }
+                )
+                selectedChip.value = chip
+
+                // Fetch podcast-specific data when podcasts chip is selected
+                if (chip.title.contains("Podcast", ignoreCase = true)) {
+                    fetchPodcastData()
                 }
-            )
-            selectedChip.value = chip
-
-            // Fetch podcast-specific data when podcasts chip is selected
-            if (chip.title.contains("Podcast", ignoreCase = true)) {
-                fetchPodcastData()
+            } finally {
+                isChipLoading.value = false
             }
         }
     }
@@ -862,22 +897,18 @@ class HomeViewModel @Inject constructor(
             else -> langName
         }
 
+        val currentYear = LocalDate.now().year
         return listOf(
             LanguageCategorySpec("Top Charts", "Top Charts $langTag Hits Top 50", langTag),
             LanguageCategorySpec("Trending Songs", "Trending $langTag Songs", langTag),
             LanguageCategorySpec("Top Playlists", "Top $langTag Playlists Best Hits", langTag),
-            LanguageCategorySpec("Top Picks", "Top Picks $langTag Songs Recommended", langTag),
             LanguageCategorySpec("New Releases", "Latest New Releases $langTag Songs Albums", langTag),
+            LanguageCategorySpec("Romance", "Romance $langTag Romantic Love Songs Hits", langTag),
             LanguageCategorySpec("Back to the 90s", "Back to the 90s $langTag 1990s Evergreen Hits", langTag),
+            LanguageCategorySpec("Top Streamed Artists", "Top Streamed $langTag Artists Singers", langTag),
+            LanguageCategorySpec("Recap $currentYear", "Best $langTag Songs $currentYear Top Hits", langTag),
             LanguageCategorySpec("Bhakti", "$langTag Bhakti Devotional Songs Bhajans Aarti", langTag),
             LanguageCategorySpec("Retro Playlists", "Retro Playlists $langTag Golden Classics 70s 80s", langTag),
-            LanguageCategorySpec("Recap 2025", "Recap 2025 $langTag Best Songs Top Hits", langTag),
-            LanguageCategorySpec("City Top Charts", "City Top Charts $langTag Music Hits", langTag),
-            LanguageCategorySpec("Shades of Love", "Shades of Love $langTag Romantic Melodies", langTag),
-            LanguageCategorySpec("Top Streamed Artists", "Top Streamed $langTag Artists Singers", langTag),
-            LanguageCategorySpec("Featured Artists", "Featured $langTag Music Artists", langTag),
-            LanguageCategorySpec("Romance", "Romance $langTag Romantic Love Songs Hits", langTag),
-            LanguageCategorySpec("Star Gallery", "Star Gallery $langTag Cinema Superstars Soundtrack", langTag),
         )
     }
 
@@ -907,11 +938,12 @@ class HomeViewModel @Inject constructor(
                 }
             }
 
-            val semaphore = Semaphore(4)
+            val semaphore = Semaphore(3)
             val sectionMap = ConcurrentHashMap<Int, HomePage.Section>()
+            val cappedCategories = orderedCategories.take(12)
 
             coroutineScope {
-                orderedCategories.mapIndexed { index, spec ->
+                cappedCategories.mapIndexed { index, spec ->
                     launch(Dispatchers.IO) {
                         semaphore.withPermit {
                             val cached = languageFeedCache[spec.query]

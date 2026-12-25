@@ -30,8 +30,8 @@ Get the official, signed Android APK directly from our GitHub Releases:
 
 | Package | Download Link | Description |
 | :--- | :--- | :--- |
-| **Release APK** | [**Download Gungun Release APK (v2026.11.2)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.2.apk) | Recommended for all users (Optimized) |
-| **Debug APK** | [**Download Gungun Debug APK (v2026.11.2)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.2.apk) | Testing and development build |
+| **Release APK** | [**Download Gungun Release APK (v2026.11.3)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.11.3.apk) | Recommended for all users (Optimized) |
+| **Debug APK** | [**Download Gungun Debug APK (v2026.11.3)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Debug-v2026.11.3.apk) | Testing and development build |
 
 All releases and version history can be found on the [GitHub Releases Page](https://github.com/OffensiveKrish/GUNGUN/releases).
 
@@ -39,6 +39,8 @@ All releases and version history can be found on the [GitHub Releases Page](http
 
 ## ✨ Features
 
+- **Gungun Resonance Identity**: Minimalist geometric soundwave "G" mark on an Aurora Rose-Crimson gradient with adaptive, monochrome, TV banner, vector splash, dark-mode splash, and wordmark branding.
+- **Personalized Home & Discovery**: Time-of-day greeting hero, Quick Access hub (Charts, New Releases, Moods & Genres, Identify, History, Listen Together, Languages), always-visible mood filter chips, Speed Dial grid, Recently Played history, Daily Discover, and New Releases.
 - **Ad-Free Music Streaming**: Seamless audio and video streaming from YouTube Music.
 - **Background & Offline Playback**: Listen with your screen off, cache tracks, and download for offline listening.
 - **Indian Regional Discovery**: Native language filters for 17+ Indian languages (Bengali, Hindi, Tamil, Telugu, Punjabi, Malayalam, Kannada, Marathi, Gujarati, Bhojpuri, Assamese, Odia, Urdu, Sanskrit, Rajasthani, Haryanvi, and English).

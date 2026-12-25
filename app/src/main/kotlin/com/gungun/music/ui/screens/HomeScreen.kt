@@ -13,7 +13,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -57,6 +57,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Surface
 import androidx.compose.ui.text.font.FontWeight
@@ -169,8 +171,13 @@ import com.gungun.music.ui.menu.YouTubeAlbumMenu
 import com.gungun.music.ui.menu.YouTubeArtistMenu
 import com.gungun.music.ui.menu.YouTubePlaylistMenu
 import com.gungun.music.ui.menu.YouTubeSongMenu
+import com.gungun.music.ui.theme.BrandAccentCrimson
+import com.gungun.music.ui.theme.BrandAccentPlum
+import com.gungun.music.ui.theme.BrandAccentRose
+import com.gungun.music.ui.theme.LocalIsDarkTheme
 import com.gungun.music.ui.utils.SnapLayoutInfoProvider
 import com.gungun.music.ui.utils.resize
+import com.gungun.music.utils.SearchRoutes
 import com.gungun.music.utils.joinByBullet
 import com.gungun.music.utils.joinToArtistString
 import com.gungun.music.utils.ArtistNameAliases
@@ -179,6 +186,7 @@ import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.CommunityPlaylistItem
 import com.gungun.music.viewmodels.HomeViewModel
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -190,31 +198,35 @@ sealed class HomeSection(
     val id: String,
     val baseWeight: Int,
 ) {
-    data object SpeedDial : HomeSection("speed_dial", 100)
+    data object SpeedDial : HomeSection("speed_dial", 110)
 
-    data object QuickPicks : HomeSection("quick_picks", 90)
+    data object RecentlyPlayed : HomeSection("recently_played", 105)
 
-    data object DailyDiscover : HomeSection("daily_discover", 80)
+    data object QuickPicks : HomeSection("quick_picks", 95)
 
-    data object KeepListening : HomeSection("keep_listening", 50)
+    data object DailyDiscover : HomeSection("daily_discover", 88)
 
-    data object AccountPlaylists : HomeSection("account_playlists", 40)
+    data object KeepListening : HomeSection("keep_listening", 80)
 
-    data object ForgottenFavorites : HomeSection("forgotten_favorites", 30)
+    data object NewReleases : HomeSection("new_releases", 72)
 
-    data object FromTheCommunity : HomeSection("from_the_community", 20)
+    data object AccountPlaylists : HomeSection("account_playlists", 65)
 
-    data class SimilarRecommendation(
-        val index: Int,
-    ) : HomeSection("similar_recommendation_$index", 10)
+    data object FromTheCommunity : HomeSection("from_the_community", 58)
+
+    data object ForgottenFavorites : HomeSection("forgotten_favorites", 52)
 
     data class HomePageSection(
         val index: Int,
-    ) : HomeSection("home_page_section_$index", 10)
+    ) : HomeSection("home_page_section_$index", 40)
+
+    data class SimilarRecommendation(
+        val index: Int,
+    ) : HomeSection("similar_recommendation_$index", 30)
 
     data class LanguageFeed(
         val index: Int,
-    ) : HomeSection("language_feed_$index", 85)
+    ) : HomeSection("language_feed_$index", 20)
 
     data object MoodAndGenres : HomeSection("mood_and_genres", 5)
 }
@@ -231,7 +243,7 @@ fun CommunityPlaylistCard(
     val listenTogetherManager = LocalListenTogetherManager.current
     val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
     val scope = rememberCoroutineScope()
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
     val artistNameAliases = LocalArtistNameAliases.current
 
     val containerColor =
@@ -426,7 +438,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_widget_play),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.play_all),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -447,7 +459,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.radio),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.start_radio),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -507,7 +519,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(if (isBookmarked) R.drawable.library_add_check else R.drawable.library_add),
-                        contentDescription = null,
+                        contentDescription = stringResource(if (isBookmarked) R.string.remove_from_library else R.string.add_to_library),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -693,22 +705,17 @@ fun HomeScreen(
     val selectedChip by viewModel.selectedChip.collectAsStateWithLifecycle()
     val languageFeedSections by viewModel.languageFeedSections.collectAsStateWithLifecycle()
     val selectedMusicLanguages by viewModel.selectedMusicLanguages.collectAsStateWithLifecycle()
+    val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
+    val isChipLoading by viewModel.isChipLoading.collectAsStateWithLifecycle()
+    val homeLoadFailed by viewModel.homeLoadFailed.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
-    var hasPromptedFirstLaunch by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(selectedMusicLanguages) {
-        if (selectedMusicLanguages.isEmpty() && !hasPromptedFirstLaunch) {
-            hasPromptedFirstLaunch = true
-            showLanguageDialog = true
-        }
-    }
 
     // Official podcast API data
     val savedPodcastShows by viewModel.savedPodcastShows.collectAsStateWithLifecycle()
     val episodesForLater by viewModel.episodesForLater.collectAsStateWithLifecycle()
 
     val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
-    val isMoodAndGenresLoading = isLoading && explorePage?.moodAndGenres == null
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val isRandomizing by viewModel.isRandomizing.collectAsStateWithLifecycle()
     val pullRefreshState = rememberPullToRefreshState()
@@ -719,7 +726,7 @@ fun HomeScreen(
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by viewModel.accountImageUrl.collectAsStateWithLifecycle()
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
-    val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, true)
+    val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, false)
     val autoRadioQueue by rememberPreference(AutoRadioQueueKey, defaultValue = true)
 
     LaunchedEffect(Unit) { viewModel.loadHomeData() }
@@ -1056,6 +1063,7 @@ fun HomeScreen(
             randomSeed,
             selectedChip,
             speedDialItems,
+            recentlyPlayed,
             quickPicks,
             dailyDiscover,
             keepListening,
@@ -1065,93 +1073,72 @@ fun HomeScreen(
             similarRecommendations,
             languageFeedSections,
             homePage?.sections,
+            explorePage?.newReleaseAlbums,
             explorePage?.moodAndGenres,
         ) {
             val list = mutableListOf<HomeSection>()
             val chipActive = selectedChip != null
 
-            // Prioritize Language Feed sections at top
-            if (!chipActive && languageFeedSections.isNotEmpty()) {
-                languageFeedSections.indices.forEach { i ->
-                    list.add(HomeSection.LanguageFeed(i))
-                }
-            }
+            if (!chipActive && speedDialItems.isNotEmpty()) list.add(HomeSection.SpeedDial)
+            if (!chipActive && recentlyPlayed.isNotEmpty()) list.add(HomeSection.RecentlyPlayed)
             if (!chipActive && quickPicks?.isNotEmpty() == true) list.add(HomeSection.QuickPicks)
-            if (!chipActive && communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
             if (!chipActive && dailyDiscover?.isNotEmpty() == true) list.add(HomeSection.DailyDiscover)
             if (!chipActive && keepListening?.isNotEmpty() == true) list.add(HomeSection.KeepListening)
+            if (!chipActive && explorePage?.newReleaseAlbums?.isNotEmpty() == true) list.add(HomeSection.NewReleases)
             if (!chipActive && accountPlaylists?.isNotEmpty() == true) list.add(HomeSection.AccountPlaylists)
+            if (!chipActive && communityPlaylists?.isNotEmpty() == true) list.add(HomeSection.FromTheCommunity)
             if (!chipActive && forgottenFavorites?.isNotEmpty() == true) list.add(HomeSection.ForgottenFavorites)
-
-            if (!chipActive) {
-                similarRecommendations?.indices?.forEach { i ->
-                    list.add(HomeSection.SimilarRecommendation(i))
-                }
-            }
 
             homePage?.sections?.indices?.forEach { i ->
                 list.add(HomeSection.HomePageSection(i))
             }
 
+            if (!chipActive) {
+                similarRecommendations?.indices?.forEach { i ->
+                    list.add(HomeSection.SimilarRecommendation(i))
+                }
+                languageFeedSections.indices.forEach { i ->
+                    list.add(HomeSection.LanguageFeed(i))
+                }
+            }
+
             if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
 
-            if (randomizeHomeOrder) {
+            if (randomizeHomeOrder && !chipActive) {
                 list.sortedByDescending { section ->
                     when (section) {
-                        is HomeSection.LanguageFeed -> 1000 - section.index
+                        HomeSection.SpeedDial -> 1000
+                        HomeSection.RecentlyPlayed -> 950
                         else -> {
                             val sectionRandom = Random(randomSeed + section.id.hashCode())
                             val base =
                                 when (section) {
                                     HomeSection.QuickPicks,
                                     HomeSection.DailyDiscover,
-                                    -> 500
+                                    -> 600
 
                                     HomeSection.KeepListening,
+                                    HomeSection.NewReleases,
                                     HomeSection.AccountPlaylists,
                                     HomeSection.ForgottenFavorites,
                                     HomeSection.FromTheCommunity,
-                                    -> 300
+                                    -> 400
 
+                                    is HomeSection.HomePageSection -> 300 - section.index
+                                    is HomeSection.LanguageFeed -> 180 - section.index
                                     else -> 100
                                 }
-
-                            val modifier =
-                                when (section) {
-                                    HomeSection.QuickPicks,
-                                    HomeSection.DailyDiscover,
-                                    -> sectionRandom.nextInt(-200, 400)
-
-                                    HomeSection.KeepListening,
-                                    HomeSection.AccountPlaylists,
-                                    HomeSection.ForgottenFavorites,
-                                    HomeSection.FromTheCommunity,
-                                    -> sectionRandom.nextInt(-100, 400)
-
-                                    else -> sectionRandom.nextInt(-50, 50)
-                                }
-                            base + modifier
+                            base + sectionRandom.nextInt(-80, 120)
                         }
                     }
                 }
             } else {
-                val defaultOrder =
-                    mapOf(
-                        HomeSection.QuickPicks to 90,
-                        HomeSection.FromTheCommunity to 80,
-                        HomeSection.DailyDiscover to 70,
-                        HomeSection.KeepListening to 60,
-                        HomeSection.AccountPlaylists to 50,
-                        HomeSection.ForgottenFavorites to 40,
-                        HomeSection.MoodAndGenres to 10,
-                    )
-
                 list.sortedByDescending { section ->
                     when (section) {
-                        is HomeSection.LanguageFeed -> 1000 - section.index
-                        is HomeSection.SimilarRecommendation -> 30 - section.index
-                        is HomeSection.HomePageSection -> 20 - section.index
-                        else -> defaultOrder[section] ?: 0
+                        is HomeSection.HomePageSection -> section.baseWeight - section.index
+                        is HomeSection.SimilarRecommendation -> section.baseWeight - section.index
+                        is HomeSection.LanguageFeed -> section.baseWeight - section.index
+                        else -> section.baseWeight
                     }
                 }
             }
@@ -1209,19 +1196,171 @@ fun HomeScreen(
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
-                if (selectedChip != null) {
-                    item {
-                        ChipsRow(
-                            chips = homePage?.chips?.map { it to it.title } ?: emptyList(),
-                            currentValue = selectedChip,
-                            onValueUpdate = {
-                                viewModel.toggleChip(it)
-                            },
-                        )
+                // Personalized greeting hero & quick access hub
+                item(key = "greeting_hero") {
+                    val hour = remember { LocalTime.now().hour }
+                    val greetingRes = remember(hour) {
+                        when (hour) {
+                            in 5..11 -> R.string.greeting_morning
+                            in 12..16 -> R.string.greeting_afternoon
+                            in 17..21 -> R.string.greeting_evening
+                            else -> R.string.greeting_night
+                        }
+                    }
+                    val firstName = remember(isLoggedIn, accountName) {
+                        if (isLoggedIn && accountName.isNotBlank() && !accountName.equals("Guest", ignoreCase = true)) {
+                            accountName.trim().substringBefore(" ")
+                        } else {
+                            null
+                        }
+                    }
+                    val greetingText = if (firstName != null) {
+                        stringResource(R.string.greeting_with_name, stringResource(greetingRes), firstName)
+                    } else {
+                        stringResource(greetingRes)
+                    }
+                    val isDark = LocalIsDarkTheme.current
+                    val heroBrush = remember(isDark) {
+                        if (isDark) {
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    BrandAccentRose.copy(alpha = 0.14f),
+                                    BrandAccentCrimson.copy(alpha = 0.08f),
+                                    BrandAccentPlum.copy(alpha = 0.10f),
+                                ),
+                            )
+                        } else {
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    BrandAccentRose.copy(alpha = 0.09f),
+                                    BrandAccentCrimson.copy(alpha = 0.05f),
+                                    BrandAccentPlum.copy(alpha = 0.04f),
+                                ),
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(heroBrush)
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                        ) {
+                            Column {
+                                Text(
+                                    text = greetingText,
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.home_hero_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            QuickAccessPill(
+                                label = stringResource(R.string.charts),
+                                iconRes = R.drawable.trending_up,
+                                onClick = { navController.navigate("charts_screen") },
+                            )
+                            QuickAccessPill(
+                                label = stringResource(R.string.new_releases),
+                                iconRes = R.drawable.album,
+                                onClick = { navController.navigate("new_release") },
+                            )
+                            QuickAccessPill(
+                                label = stringResource(R.string.mood_and_genres),
+                                iconRes = R.drawable.discover_tune,
+                                onClick = { navController.navigate("mood_and_genres") },
+                            )
+                            QuickAccessPill(
+                                label = stringResource(R.string.identify_song),
+                                iconRes = R.drawable.mic,
+                                onClick = { navController.navigate("recognition") },
+                            )
+                            QuickAccessPill(
+                                label = stringResource(R.string.history),
+                                iconRes = R.drawable.history,
+                                onClick = { navController.navigate("history") },
+                            )
+                            QuickAccessPill(
+                                label = stringResource(R.string.listen_together),
+                                iconRes = R.drawable.group,
+                                onClick = { navController.navigate("listen_together_from_topbar") },
+                            )
+                            val langLabel = if (selectedMusicLanguages.isNotEmpty()) {
+                                selectedMusicLanguages.take(2).joinToString(" · ") { it.uppercase() } +
+                                    if (selectedMusicLanguages.size > 2) " +${selectedMusicLanguages.size - 2}" else ""
+                            } else {
+                                stringResource(R.string.music_languages)
+                            }
+                            QuickAccessPill(
+                                label = langLabel,
+                                iconRes = R.drawable.language,
+                                onClick = { showLanguageDialog = true },
+                            )
+                        }
                     }
                 }
 
-                if (isLoading && selectedChip != null && homePage?.chips.isNullOrEmpty()) {
+                // Always-visible YouTube Music mood/activity filter chips with an "All" reset chip
+                val availableChips = homePage?.chips.orEmpty()
+                if (availableChips.isNotEmpty()) {
+                    item(key = "mood_chips_row") {
+                        val allLabel = stringResource(R.string.mood_all)
+                        val chipItems = remember(availableChips, allLabel) {
+                            listOf(null to allLabel) + availableChips.map { it to it.title }
+                        }
+                        Column(modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)) {
+                            ChipsRow(
+                                chips = chipItems,
+                                currentValue = selectedChip,
+                                onValueUpdate = { chip ->
+                                    if (chip == null) {
+                                        selectedChip?.let { viewModel.toggleChip(it) }
+                                    } else {
+                                        viewModel.toggleChip(chip)
+                                    }
+                                },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            AnimatedVisibility(visible = isChipLoading) {
+                                LinearProgressIndicator(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isLoading && homePage?.chips.isNullOrEmpty()) {
                     item(key = "chips_shimmer") {
                         ShimmerHost(showGradient = false) {
                             LazyRow(
@@ -1234,10 +1373,69 @@ fun HomeScreen(
                             ) {
                                 items(5) {
                                     TextPlaceholder(
-                                        height = 30.dp,
+                                        height = 32.dp,
                                         shape = RoundedCornerShape(16.dp),
-                                        modifier = Modifier.width(72.dp),
+                                        modifier = Modifier.width(76.dp),
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Honest offline / load failure state when home feed failed to load
+                if (homeLoadFailed && !isLoading && homePage?.sections.isNullOrEmpty()) {
+                    item(key = "home_error_banner") {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(if (!isOnline) R.drawable.offline else R.drawable.info),
+                                        contentDescription = null,
+                                        tint = BrandAccentRose,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(if (!isOnline) R.string.home_offline_title else R.string.failed_to_load),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.home_offline_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.refresh() },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                    ) {
+                                        Text(stringResource(R.string.retry))
+                                    }
+                                    OutlinedButton(
+                                        onClick = { navController.navigate(Screens.Library.route) },
+                                    ) {
+                                        Text(stringResource(R.string.open_library))
+                                    }
                                 }
                             }
                         }
@@ -1783,6 +1981,76 @@ fun HomeScreen(
                             }
                         }
 
+                        HomeSection.RecentlyPlayed -> {
+                            recentlyPlayed.takeIf { it.isNotEmpty() }?.let { recentSongs ->
+                                item(key = "recently_played_title") {
+                                    val recentTitle = stringResource(R.string.recently_played)
+                                    NavigationTitle(
+                                        title = recentTitle,
+                                        onClick = { navController.navigate("history") },
+                                        onPlayAllClick =
+                                            if (!isListenTogetherGuest) {
+                                                {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = recentTitle,
+                                                            items = recentSongs.map { it.toMediaItem() },
+                                                        ),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                }
+
+                                item(key = "recently_played_list") {
+                                    LazyRow(
+                                        contentPadding =
+                                            WindowInsets.systemBars
+                                                .only(WindowInsetsSides.Horizontal)
+                                                .asPaddingValues(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        items(
+                                            items = recentSongs.distinctBy { it.id },
+                                            key = { "home_recent_${it.id}" },
+                                        ) { song ->
+                                            localGridItem(song)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HomeSection.NewReleases -> {
+                            explorePage?.newReleaseAlbums?.takeIf { it.isNotEmpty() }?.let { albums ->
+                                item(key = "new_releases_title") {
+                                    NavigationTitle(
+                                        title = stringResource(R.string.new_releases),
+                                        onClick = { navController.navigate("new_release") },
+                                    )
+                                }
+
+                                item(key = "new_releases_list") {
+                                    LazyRow(
+                                        contentPadding =
+                                            WindowInsets.systemBars
+                                                .only(WindowInsetsSides.Horizontal)
+                                                .asPaddingValues(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        items(
+                                            items = albums.distinctBy { it.id }.take(20),
+                                            key = { "home_new_release_${it.id}" },
+                                        ) { album ->
+                                            ytGridItem(album)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         HomeSection.QuickPicks -> {
                             quickPicks?.takeIf { it.isNotEmpty() }?.let { quickPicks ->
                                 item(key = "quick_picks_title") {
@@ -1827,11 +2095,12 @@ fun HomeScreen(
                                             val song by database
                                                 .song(originalSong.id)
                                                 .collectAsStateWithLifecycle(initialValue = originalSong)
+                                            val currentSong = song ?: originalSong
 
                                             SongListItem(
-                                                song = song!!,
+                                                song = currentSong,
                                                 showInLibraryIcon = true,
-                                                isActive = song!!.id == mediaMetadata?.id,
+                                                isActive = currentSong.id == mediaMetadata?.id,
                                                 isPlaying = isPlaying,
                                                 isSwipeable = false,
                                                 trailingContent = {
@@ -1839,7 +2108,7 @@ fun HomeScreen(
                                                         onClick = {
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = currentSong,
                                                                     onDismiss = menuState::dismiss,
                                                                 )
                                                             }
@@ -1847,7 +2116,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -1857,18 +2126,18 @@ fun HomeScreen(
                                                         .combinedClickable(
                                                             onClick = {
                                                                 if (!isListenTogetherGuest) {
-                                                                    if (song!!.id == mediaMetadata?.id) {
+                                                                    if (currentSong.id == mediaMetadata?.id) {
                                                                         playerConnection.togglePlayPause()
                                                                     } else {
                                                                         playerConnection.playQueue(
                                                                             if (autoRadioQueue) {
                                                                                 YouTubeQueue.radio(
-                                                                                    song!!.toMediaMetadata(),
+                                                                                    currentSong.toMediaMetadata(),
                                                                                 )
                                                                             } else {
                                                                                 ListQueue(
-                                                                                    title = song!!.title,
-                                                                                    items = listOf(song!!.toMediaItem())
+                                                                                    title = currentSong.title,
+                                                                                    items = listOf(currentSong.toMediaItem())
                                                                                 )
                                                                             }
                                                                         )
@@ -1879,7 +2148,7 @@ fun HomeScreen(
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 menuState.show {
                                                                     SongMenu(
-                                                                        originalSong = song!!,
+                                                                        originalSong = currentSong,
                                                                         onDismiss = menuState::dismiss,
                                                                     )
                                                                 }
@@ -2149,11 +2418,12 @@ fun HomeScreen(
                                             val song by database
                                                 .song(originalSong.id)
                                                 .collectAsStateWithLifecycle(initialValue = originalSong)
+                                            val currentSong = song ?: originalSong
 
                                             SongListItem(
-                                                song = song!!,
+                                                song = currentSong,
                                                 showInLibraryIcon = true,
-                                                isActive = song!!.id == mediaMetadata?.id,
+                                                isActive = currentSong.id == mediaMetadata?.id,
                                                 isPlaying = isPlaying,
                                                 isSwipeable = false,
                                                 trailingContent = {
@@ -2162,7 +2432,7 @@ fun HomeScreen(
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             menuState.show {
                                                                 SongMenu(
-                                                                    originalSong = song!!,
+                                                                    originalSong = currentSong,
                                                                     onDismiss = menuState::dismiss,
                                                                 )
                                                             }
@@ -2170,7 +2440,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -2180,18 +2450,18 @@ fun HomeScreen(
                                                         .combinedClickable(
                                                             onClick = {
                                                                 if (!isListenTogetherGuest) {
-                                                                    if (song!!.id == mediaMetadata?.id) {
+                                                                    if (currentSong.id == mediaMetadata?.id) {
                                                                         playerConnection.togglePlayPause()
                                                                     } else {
                                                                         playerConnection.playQueue(
                                                                             if (autoRadioQueue) {
                                                                                 YouTubeQueue.radio(
-                                                                                    song!!.toMediaMetadata(),
+                                                                                    currentSong.toMediaMetadata(),
                                                                                 )
                                                                             } else {
                                                                                 ListQueue(
-                                                                                    title = song!!.title,
-                                                                                    items = listOf(song!!.toMediaItem())
+                                                                                    title = currentSong.title,
+                                                                                    items = listOf(currentSong.toMediaItem())
                                                                                 )
                                                                             }
                                                                         )
@@ -2202,7 +2472,7 @@ fun HomeScreen(
                                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                                 menuState.show {
                                                                     SongMenu(
-                                                                        originalSong = song!!,
+                                                                        originalSong = currentSong,
                                                                         onDismiss = menuState::dismiss,
                                                                     )
                                                                 }
@@ -2246,7 +2516,9 @@ fun HomeScreen(
                                         onClick = {
                                             when (recommendation.title) {
                                                 is Song -> {
-                                                    navController.navigate("album/${recommendation.title.album!!.id}")
+                                                    recommendation.title.album?.id?.let { albumId ->
+                                                        navController.navigate("album/$albumId")
+                                                    }
                                                 }
 
                                                 is Album -> {
@@ -2301,8 +2573,7 @@ fun HomeScreen(
                                         },
                                         onViewAllClick = {
                                             val query = "${sectionData.title} ${sectionData.label ?: ""}".trim()
-                                            val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-                                            navController.navigate("search/$encoded")
+                                            navController.navigate(SearchRoutes.resultRoute(query))
                                         },
                                     )
 
@@ -2738,5 +3009,40 @@ fun HomeScreen(
                 viewModel.updateSelectedMusicLanguages(newLangs)
             },
         )
+    }
+}
+
+@Composable
+private fun QuickAccessPill(
+    label: String,
+    iconRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        modifier = modifier.height(38.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(horizontal = 14.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = BrandAccentRose,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
     }
 }

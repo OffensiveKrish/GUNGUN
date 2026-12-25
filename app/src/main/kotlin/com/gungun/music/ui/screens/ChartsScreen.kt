@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +45,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +70,9 @@ import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.ListItemHeight
 import com.gungun.music.models.toMediaMetadata
+import com.gungun.music.playback.queues.ListQueue
 import com.gungun.music.playback.queues.YouTubeQueue
+import com.gungun.music.extensions.toMediaItem
 import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.LocalMenuState
 import com.gungun.music.ui.component.NavigationTitle
@@ -95,6 +100,7 @@ fun ChartsScreen(
 
     val chartsPage by viewModel.chartsPage.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
 
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -116,7 +122,7 @@ fun ChartsScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.arrow_back),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.dismiss),
                         )
                     }
                 },
@@ -129,7 +135,33 @@ fun ChartsScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            if (isLoading || chartsPage == null) {
+            if (!isLoading && chartsPage == null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.trending_up),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(if (error != null) R.string.failed_to_load else R.string.account_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = viewModel::loadCharts) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            } else if (isLoading || chartsPage == null) {
                 ShimmerHost(
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -219,12 +251,28 @@ fun ChartsScreen(
                 ) {
                     chartsPage?.sections?.filter { it.title != "Top music videos" }?.forEach { section ->
                         item(key = "section_title_${section.title}") {
+                            val sectionSongs = remember(section.items) {
+                                section.items.filterIsInstance<SongItem>().distinctBy { it.id }
+                            }
+                            val sectionTitleText = when (section.title) {
+                                "Trending" -> stringResource(R.string.trending)
+                                else -> section.title.ifEmpty { stringResource(R.string.charts) }
+                            }
                             NavigationTitle(
-                                title =
-                                    when (section.title) {
-                                        "Trending" -> stringResource(R.string.trending)
-                                        else -> section.title.ifEmpty { stringResource(R.string.charts) }
-                                    },
+                                title = sectionTitleText,
+                                showViewAll = false,
+                                onPlayAllClick = if (sectionSongs.isNotEmpty()) {
+                                    {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = sectionTitleText,
+                                                items = sectionSongs.map { it.toMediaItem() },
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -280,7 +328,7 @@ fun ChartsScreen(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.more_vert),
-                                                        contentDescription = null,
+                                                        contentDescription = stringResource(R.string.more_options),
                                                     )
                                                 }
                                             },
@@ -321,6 +369,7 @@ fun ChartsScreen(
                         item(key = "top_videos_title") {
                             NavigationTitle(
                                 title = stringResource(R.string.top_music_videos),
+                                showViewAll = false,
                                 modifier = Modifier.animateItem(),
                             )
                         }

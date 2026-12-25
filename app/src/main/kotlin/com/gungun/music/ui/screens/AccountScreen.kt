@@ -54,6 +54,7 @@ import com.gungun.music.constants.GridItemsSizeKey
 import com.gungun.music.constants.GridThumbnailHeight
 import com.gungun.music.db.entities.PodcastEntity
 import com.gungun.music.ui.component.ChipsRow
+import com.gungun.music.ui.component.EmptyPlaceholder
 import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.LocalMenuState
 import com.gungun.music.ui.component.YouTubeGridItem
@@ -86,6 +87,7 @@ fun AccountScreen(
     val rdpnPlaylist by viewModel.rdpnPlaylist.collectAsStateWithLifecycle()
     val podcastPlaylists by viewModel.podcastPlaylists.collectAsStateWithLifecycle()
     val podcastChannels by viewModel.podcastChannels.collectAsStateWithLifecycle()
+    val podcastsLoaded by viewModel.podcastsLoaded.collectAsStateWithLifecycle()
     val selectedContentType by viewModel.selectedContentType.collectAsStateWithLifecycle()
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
@@ -142,6 +144,13 @@ fun AccountScreen(
                             GridItemPlaceHolder(fillMaxWidth = true)
                         }
                     }
+                } else if (playlists.orEmpty().isEmpty()) {
+                    item(key = "empty_playlists", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyPlaceholder(
+                            icon = R.drawable.queue_music,
+                            text = stringResource(R.string.account_empty_title),
+                        )
+                    }
                 }
             }
 
@@ -178,6 +187,13 @@ fun AccountScreen(
                             GridItemPlaceHolder(fillMaxWidth = true)
                         }
                     }
+                } else if (albums.orEmpty().isEmpty()) {
+                    item(key = "empty_albums", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyPlaceholder(
+                            icon = R.drawable.album,
+                            text = stringResource(R.string.account_empty_title),
+                        )
+                    }
                 }
             }
 
@@ -213,6 +229,13 @@ fun AccountScreen(
                         ShimmerHost {
                             GridItemPlaceHolder(fillMaxWidth = true)
                         }
+                    }
+                } else if (artists.orEmpty().isEmpty()) {
+                    item(key = "empty_artists", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyPlaceholder(
+                            icon = R.drawable.person,
+                            text = stringResource(R.string.account_empty_title),
+                        )
                     }
                 }
             }
@@ -308,9 +331,18 @@ fun AccountScreen(
                 }
 
                 if (rdpnPlaylist == null && sePlaylist == null && podcastPlaylists.isEmpty() && podcastChannels.isEmpty()) {
-                    items(4, span = { GridItemSpan(maxLineSpan) }) {
-                        ShimmerHost {
-                            ListItemPlaceHolder()
+                    if (!podcastsLoaded) {
+                        items(4, span = { GridItemSpan(maxLineSpan) }) {
+                            ShimmerHost {
+                                ListItemPlaceHolder()
+                            }
+                        }
+                    } else {
+                        item(key = "empty_podcasts", span = { GridItemSpan(maxLineSpan) }) {
+                            EmptyPlaceholder(
+                                icon = R.drawable.radio,
+                                text = stringResource(R.string.no_podcasts_saved),
+                            )
                         }
                     }
                 }
@@ -327,7 +359,7 @@ fun AccountScreen(
             ) {
                 Icon(
                     painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.dismiss),
                 )
             }
         },

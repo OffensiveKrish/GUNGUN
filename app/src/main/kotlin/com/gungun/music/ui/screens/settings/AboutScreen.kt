@@ -85,14 +85,18 @@ import com.gungun.music.BuildConfig
 import com.gungun.music.LocalPlayerAwareWindowInsets
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
+import com.gungun.music.constants.CheckForUpdatesKey
+import com.gungun.music.constants.UpdateNotificationsEnabledKey
 import com.gungun.music.playback.PlayerConnection
 import com.gungun.music.playback.queues.YouTubeQueue
+import com.gungun.music.ui.component.GungunBrandBadge
 import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.Material3SettingsGroup
 import com.gungun.music.ui.component.Material3SettingsItem
 import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.utils.ReleaseInfo
 import com.gungun.music.utils.Updater
+import com.gungun.music.utils.rememberPreference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -231,21 +235,31 @@ fun AboutScreen(
     val wannaPlayStr = stringResource(R.string.wanna_play_favorite_song)
     val yeahStr = stringResource(R.string.yeah)
     
-    var selectedChannel by rememberSaveable { mutableStateOf("stable") }
-    var autoUpdateChecks by rememberSaveable { mutableStateOf(true) }
-    var updateNotifications by rememberSaveable { mutableStateOf(true) }
+    val (autoUpdateChecks, onAutoUpdateChecksChange) = rememberPreference(CheckForUpdatesKey, true)
+    val (updateNotifications, onUpdateNotificationsChange) = rememberPreference(UpdateNotificationsEnabledKey, true)
     var isCheckingUpdate by remember { mutableStateOf(false) }
-    var latestRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var latestRelease by remember { mutableStateOf<ReleaseInfo?>(Updater.getCachedLatestRelease()) }
     var updateCheckError by remember { mutableStateOf<String?>(null) }
+    val hasChecked = latestRelease != null || updateCheckError != null
     val updateAvailable =
         latestRelease?.let { release ->
-            Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, release.tagName)
+            Updater.isUpdateAvailable(BuildConfig.BASE_VERSION_NAME, release.tagName)
         } == true
+    val notCheckedLabel = stringResource(R.string.not_checked_yet)
     var lastCheckedTime by rememberSaveable {
-        mutableStateOf(SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date()))
+        mutableStateOf(
+            if (Updater.lastCheckTime > 0L) {
+                SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(Updater.lastCheckTime))
+            } else {
+                ""
+            },
+        )
     }
     var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
-    var repoName by rememberSaveable { mutableStateOf("OffensiveKrish/GUNGUN") }
+    val repoName = "OffensiveKrish/GUNGUN"
+    val updateAvailableCompareFmt = stringResource(R.string.update_available_compare)
+    val appUpToDateVersionFmt = stringResource(R.string.app_up_to_date_version)
+    val couldNotCheckUpdatesStr = stringResource(R.string.could_not_check_updates)
     
     val windowInsets = LocalPlayerAwareWindowInsets.current
 
@@ -276,15 +290,7 @@ fun AboutScreen(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.small_icon),
-                    contentDescription = stringResource(R.string.gungun),
-                    colorFilter = ColorFilter.tint(
-                        color = MaterialTheme.colorScheme.primary,
-                        blendMode = BlendMode.SrcIn,
-                    ),
-                    modifier = Modifier.size(64.dp)
-                )
+                GungunBrandBadge(size = 64.dp)
         
                 Spacer(Modifier.width(20.dp))
         
@@ -372,52 +378,17 @@ fun AboutScreen(
                 // Installed Version
                 Column {
                     Text(
-                        text = "Installed Version",
+                        text = stringResource(R.string.installed_version_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        text = stringResource(R.string.version_with_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-
-                // Release Channel
-                Column {
-                    Text(
-                        text = "Release Channel",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FilterChip(
-                            selected = selectedChannel == "stable",
-                            onClick = { selectedChannel = "stable" },
-                            label = { Text("Stable Production", fontWeight = FontWeight.SemiBold) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                        FilterChip(
-                            selected = selectedChannel == "beta",
-                            onClick = { selectedChannel = "beta" },
-                            label = { Text("Beta Pre-release", fontWeight = FontWeight.SemiBold) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
                 }
 
                 // Automatic Update Checks Switch
@@ -427,20 +398,20 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Automatic Update Checks",
+                            text = stringResource(R.string.check_for_updates),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Check GitHub Releases periodically via WorkManager",
+                            text = stringResource(R.string.auto_check_updates_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
                         checked = autoUpdateChecks,
-                        onCheckedChange = { autoUpdateChecks = it },
+                        onCheckedChange = onAutoUpdateChecksChange,
                         thumbContent = {
                             Icon(
                                 painter = painterResource(if (autoUpdateChecks) R.drawable.check else R.drawable.close),
@@ -458,20 +429,20 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Update Notifications",
+                            text = stringResource(R.string.update_notifications),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Show notification when a new version is published",
+                            text = stringResource(R.string.update_notifications_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
                         checked = updateNotifications,
-                        onCheckedChange = { updateNotifications = it },
+                        onCheckedChange = onUpdateNotificationsChange,
                         thumbContent = {
                             Icon(
                                 painter = painterResource(if (updateNotifications) R.drawable.check else R.drawable.close),
@@ -490,7 +461,7 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "GitHub Repository",
+                            text = stringResource(R.string.github_repository),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -505,7 +476,7 @@ fun AboutScreen(
                         onClick = { uriHandler.openUri("https://github.com/$repoName") },
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Change >", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.open_repo), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -516,12 +487,12 @@ fun AboutScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Last Checked",
+                        text = stringResource(R.string.last_checked),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = lastCheckedTime,
+                        text = lastCheckedTime.ifBlank { notCheckedLabel },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -530,7 +501,7 @@ fun AboutScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                // Status Banner
+                // Status Banner (honest idle/checking/error/up-to-date/update-available states)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -539,19 +510,22 @@ fun AboutScreen(
                         when {
                             updateAvailable -> MaterialTheme.colorScheme.primary
                             updateCheckError != null -> MaterialTheme.colorScheme.error
+                            !hasChecked -> MaterialTheme.colorScheme.onSurfaceVariant
                             else -> Color(0xFF10B981)
                         }
                     val statusIcon =
                         when {
                             updateAvailable -> R.drawable.download
                             updateCheckError != null -> R.drawable.error
+                            !hasChecked -> R.drawable.info
                             else -> R.drawable.check
                         }
                     val statusText =
                         when {
-                            updateAvailable -> "Update available: ${latestRelease?.tagName}"
-                            updateCheckError != null -> "Could not check for updates"
-                            else -> "GUNGUN is up to date!"
+                            updateAvailable -> stringResource(R.string.update_available_tag, latestRelease?.tagName.orEmpty())
+                            updateCheckError != null -> stringResource(R.string.could_not_check_updates)
+                            !hasChecked -> stringResource(R.string.tap_to_check_updates)
+                            else -> stringResource(R.string.app_up_to_date)
                         }
                     Surface(
                         shape = CircleShape,
@@ -578,7 +552,8 @@ fun AboutScreen(
                 if (updateAvailable && latestRelease != null) {
                     val release = latestRelease!!
                     val downloadTarget =
-                        release.assets.firstOrNull()?.downloadUrl
+                        Updater.getDownloadUrlForCurrentVariant(release)
+                            ?: release.assets.firstOrNull()?.downloadUrl
                             ?: "https://github.com/$repoName/releases/tag/${release.tagName}"
                     Button(
                         onClick = { uriHandler.openUri(downloadTarget) },
@@ -593,11 +568,11 @@ fun AboutScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Download ${release.tagName}", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.download_release_tag, release.tagName), fontWeight = FontWeight.Bold)
                     }
                 }
 
-                // Check Again Button
+                // Check for Updates Button
                 Button(
                     onClick = {
                         if (!isCheckingUpdate) {
@@ -609,20 +584,20 @@ fun AboutScreen(
                                 isCheckingUpdate = false
                                 result.onSuccess { release ->
                                     latestRelease = release
-                                    val hasUpdate = Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, release.tagName)
+                                    val hasUpdate = Updater.isUpdateAvailable(BuildConfig.BASE_VERSION_NAME, release.tagName)
                                     snackbarHostState.showSnackbar(
                                         message =
                                             if (hasUpdate) {
-                                                "Update available: ${release.tagName} (current: v${BuildConfig.VERSION_NAME})"
+                                                String.format(updateAvailableCompareFmt, release.tagName, BuildConfig.BASE_VERSION_NAME)
                                             } else {
-                                                "GUNGUN is up to date! (v${BuildConfig.VERSION_NAME})"
+                                                String.format(appUpToDateVersionFmt, BuildConfig.BASE_VERSION_NAME)
                                             },
                                         duration = SnackbarDuration.Short
                                     )
                                 }.onFailure { error ->
-                                    updateCheckError = error.localizedMessage ?: "Failed to check updates"
+                                    updateCheckError = error.localizedMessage ?: couldNotCheckUpdatesStr
                                     snackbarHostState.showSnackbar(
-                                        message = "Failed to check for updates",
+                                        message = couldNotCheckUpdatesStr,
                                         duration = SnackbarDuration.Short
                                     )
                                 }
@@ -642,9 +617,9 @@ fun AboutScreen(
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Checking...", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.checking), fontWeight = FontWeight.Bold)
                     } else {
-                        Text("Check Again", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.check_for_updates_now), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -656,7 +631,7 @@ fun AboutScreen(
         // App Details & Support Section
         // -------------------------------------------------------------
         Text(
-            text = "App Details & Support",
+            text = stringResource(R.string.app_details_and_support),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -680,14 +655,14 @@ fun AboutScreen(
                 // Application
                 Column {
                     Text(
-                        text = "Application",
+                        text = stringResource(R.string.application_label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "GUNGUN Music App (Package: com.gungun.music)",
+                        text = stringResource(R.string.application_package_info, BuildConfig.APPLICATION_ID),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -703,14 +678,14 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "License & Attribution",
+                            text = stringResource(R.string.license_and_attribution),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "GNU General Public License v3.0 (GPL-3.0-or-later)",
+                            text = stringResource(R.string.license_gpl3_full),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -719,7 +694,7 @@ fun AboutScreen(
                         onClick = { uriHandler.openUri("https://www.gnu.org/licenses/gpl-3.0.html") },
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("View >", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.view_action), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -733,14 +708,14 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Feedback & Bug Report",
+                            text = stringResource(R.string.feedback_and_bug_report),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Send crash reports, suggestions, or feedback",
+                            text = stringResource(R.string.feedback_and_bug_report_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -751,7 +726,7 @@ fun AboutScreen(
                         },
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Send >", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.send_action), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -765,14 +740,14 @@ fun AboutScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Privacy & Audit Disclosure",
+                            text = stringResource(R.string.privacy_disclosure_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Zero analytics SDKs, zero trackers, Keystore encryption guarantee",
+                            text = stringResource(R.string.privacy_disclosure_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -781,7 +756,7 @@ fun AboutScreen(
                         onClick = { showPrivacyDialog = true },
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("View >", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.view_action), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -883,7 +858,7 @@ fun AboutScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Close", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.dismiss), fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -892,9 +867,9 @@ fun AboutScreen(
     TopAppBar(
         title = {
             Column {
-                Text("About & Support", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.about_and_support), fontWeight = FontWeight.Bold)
                 Text(
-                    text = "Settings",
+                    text = stringResource(R.string.settings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

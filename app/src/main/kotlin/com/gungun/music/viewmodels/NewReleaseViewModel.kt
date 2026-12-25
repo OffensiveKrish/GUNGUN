@@ -34,14 +34,28 @@ constructor(
     private val _newReleaseAlbums = MutableStateFlow<List<AlbumItem>>(emptyList())
     val newReleaseAlbums = _newReleaseAlbums.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading = _isLoading.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
+
+    private val db = database
+
     init {
+        loadNewReleases()
+    }
+
+    fun loadNewReleases() {
         viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
             YouTube
                 .newReleaseAlbums()
                 .onSuccess { albums ->
                     val artists: MutableMap<Int, String> = mutableMapOf()
                     val favouriteArtists: MutableMap<Int, String> = mutableMapOf()
-                    database.allArtistsByPlayTime().first().let { list ->
+                    db.allArtistsByPlayTime().first().let { list ->
                         var favIndex = 0
                         for ((artistsIndex, artist) in list.withIndex()) {
                             artists[artistsIndex] = artist.id
@@ -66,8 +80,10 @@ constructor(
                                 firstArtistKey
                             }.filterExplicit(context.dataStore.get(HideExplicitKey, false))
                 }.onFailure {
+                    _error.value = it.message ?: "Failed to load"
                     reportException(it)
                 }
+            _isLoading.value = false
         }
     }
 }

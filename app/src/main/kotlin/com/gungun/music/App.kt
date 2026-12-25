@@ -87,8 +87,10 @@ class App :
             Timber.e(e, "Failed to ensure DataStore directory")
         }
 
-        // Plant logging before extraction services initialize.
-        Timber.plant(Timber.DebugTree())
+        // Plant debug logging only in debug builds.
+        if (BuildConfig.DEBUG) {
+            Timber.plant(Timber.DebugTree())
+        }
         InnerTubeXPlayer.initialize(this)
 
         // Pre-read Coil cache size on background to avoid runBlocking in newImageLoader
@@ -148,7 +150,7 @@ class App :
                         ?: "en",
             )
 
-        if (languageTag == "zh-TW") {
+        if (locale.toLanguageTag() == "zh-TW" || (languageTag == "zh" && locale.country == "TW")) {
             KuGou.useTraditionalChinese = true
         }
 

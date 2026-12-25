@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,9 +61,11 @@ fun UpdaterScreen(
     val (updateNotifications, onUpdateNotificationsChange) = rememberPreference(UpdateNotificationsEnabledKey, true)
 
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var isChecking by remember { mutableStateOf(false) }
     var updateAvailable by remember { mutableStateOf(false) }
     var latestVersion by remember { mutableStateOf<String?>(null) }
+    var downloadUrl by remember { mutableStateOf<String?>(null) }
     var showChangelog by remember { mutableStateOf(false) }
     var changelogContent by remember { mutableStateOf<String?>(null) }
     var checkError by remember { mutableStateOf<String?>(null) }
@@ -79,8 +82,11 @@ fun UpdaterScreen(
                     .checkForUpdate(forceRefresh = true)
                     .onSuccess { (releaseInfo, hasUpdate) ->
                         if (releaseInfo != null) {
-                            latestVersion = releaseInfo.versionName
+                            latestVersion = releaseInfo.tagName
                             updateAvailable = hasUpdate
+                            downloadUrl = Updater.getDownloadUrlForCurrentVariant(releaseInfo)
+                                ?: releaseInfo.assets.firstOrNull()?.downloadUrl
+                                ?: "https://github.com/OffensiveKrish/GUNGUN/releases/tag/${releaseInfo.tagName}"
                             changelogContent = releaseInfo.description
                         }
                     }.onFailure {
@@ -216,6 +222,18 @@ fun UpdaterScreen(
 
         if (updateAvailable && latestVersion != null) {
             Spacer(Modifier.height(16.dp))
+            downloadUrl?.let { targetUrl ->
+                Button(
+                    onClick = { uriHandler.openUri(targetUrl) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                ) {
+                    Text(stringResource(R.string.download_release_tag, latestVersion!!))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             Button(
                 onClick = { showChangelog = !showChangelog },
                 modifier =
@@ -251,7 +269,7 @@ fun UpdaterScreen(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.dismiss),
                 )
             }
         },

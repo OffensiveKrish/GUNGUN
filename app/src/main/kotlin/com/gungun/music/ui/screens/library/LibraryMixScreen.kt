@@ -102,6 +102,7 @@ import com.gungun.music.ui.component.AlbumListItem
 import com.gungun.music.ui.component.ArtistGridItem
 import com.gungun.music.ui.component.ArtistListItem
 import com.gungun.music.ui.component.CreatePlaylistDialog
+import com.gungun.music.ui.component.EmptyPlaceholder
 import com.gungun.music.ui.component.LibrarySearchEmptyPlaceholder
 import com.gungun.music.ui.component.LibrarySearchHeader
 import com.gungun.music.ui.component.LocalMenuState
@@ -780,6 +781,17 @@ fun LibraryMixScreen(
                         item(key = "empty_search_result") {
                             LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
                         }
+                    } else if (
+                        filteredItems.isEmpty() &&
+                        searchQuery.isBlank()
+                    ) {
+                        item(key = "empty_library_hint") {
+                            EmptyPlaceholder(
+                                icon = R.drawable.library_music,
+                                text = stringResource(R.string.library_empty_title),
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
             }
@@ -1041,6 +1053,20 @@ fun LibraryMixScreen(
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
                             LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                        }
+                    } else if (
+                        filteredItems.isEmpty() &&
+                        searchQuery.isBlank()
+                    ) {
+                        item(
+                            key = "empty_library_hint",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            EmptyPlaceholder(
+                                icon = R.drawable.library_music,
+                                text = stringResource(R.string.library_empty_title),
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
                 }

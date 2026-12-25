@@ -194,6 +194,7 @@ import com.gungun.music.ui.component.AppNavigationBar
 import com.gungun.music.ui.component.AppNavigationRail
 import com.gungun.music.ui.component.BottomSheetMenu
 import com.gungun.music.ui.component.BottomSheetPage
+import com.gungun.music.ui.component.GungunWordmark
 import com.gungun.music.ui.component.LocalBottomSheetPageState
 import com.gungun.music.ui.component.LocalMenuState
 import com.gungun.music.ui.component.MultiSelectLanguageDialog
@@ -496,7 +497,6 @@ class MainActivity : FragmentActivity() {
                         settings[PreferredLyricsProviderKey] = PreferredLyricsProvider.LRCLIB.name
                     }
                     settings[SimpMusicMigrationDoneKey] = true
-                    settings[LastSeenVersionKey] = currentVersion
                 }
             }
 
@@ -505,12 +505,6 @@ class MainActivity : FragmentActivity() {
                 safeDataStoreEdit { settings ->
                     settings[VideoThumbnailMigrationDoneKey] = true
                 }
-            }
-        }
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            safeDataStoreEdit { settings ->
-                settings[LastSeenVersionKey] = BuildConfig.BASE_VERSION_NAME
             }
         }
 
@@ -711,7 +705,11 @@ class MainActivity : FragmentActivity() {
                 LaunchedEffect(Unit) {
                     val lastSeenVersion = dataStore.data.first()[LastSeenVersionKey] ?: ""
                     val currentVersion = BuildConfig.BASE_VERSION_NAME
-                    if (lastSeenVersion != currentVersion) {
+                    if (lastSeenVersion.isEmpty()) {
+                        safeDataStoreEdit { settings ->
+                            settings[LastSeenVersionKey] = currentVersion
+                        }
+                    } else if (lastSeenVersion != currentVersion) {
                         showChangelog.value = true
                     }
                 }
@@ -1022,7 +1020,16 @@ class MainActivity : FragmentActivity() {
                     LocalArtistNameAliases provides artistNameAliases,
                 ) {
                     if (showChangelog.value) {
-                        ChangelogScreen(onDismiss = { showChangelog.value = false })
+                        ChangelogScreen(
+                            onDismiss = {
+                                showChangelog.value = false
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    safeDataStoreEdit { settings ->
+                                        settings[LastSeenVersionKey] = BuildConfig.BASE_VERSION_NAME
+                                    }
+                                }
+                            },
+                        )
                     }
 
                     Scaffold(
@@ -1038,14 +1045,9 @@ class MainActivity : FragmentActivity() {
                                         title = {
                                             val currentRoute = navBackStackEntry?.destination?.route
                                             if (currentRoute == Screens.Home.route) {
-                                                Image(
-                                                    painter = painterResource(if (useDarkTheme) R.drawable.app_brand_logo_dark else R.drawable.app_brand_logo_light),
-                                                    contentDescription = stringResource(R.string.app_name),
-                                                    modifier =
-                                                        Modifier
-                                                            .height(34.dp)
-                                                            .padding(start = 2.dp),
-                                                    contentScale = ContentScale.FillHeight,
+                                                GungunWordmark(
+                                                    badgeSize = 30.dp,
+                                                    modifier = Modifier.padding(start = 2.dp),
                                                 )
                                             } else {
                                                 Text(
@@ -1055,15 +1057,47 @@ class MainActivity : FragmentActivity() {
                                             }
                                         },
                                         actions = {
-                                            IconButton(
-                                                onClick = { navController.navigate(Screens.Search.route) },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.search),
-                                                    contentDescription = stringResource(R.string.search),
-                                                    tint = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.size(22.dp),
-                                                )
+                                            val currentRoute = navBackStackEntry?.destination?.route
+                                            if (currentRoute == Screens.Home.route) {
+                                                IconButton(
+                                                    onClick = { showAccountDialog = true },
+                                                ) {
+                                                    if (!accountImageUrl.isNullOrBlank()) {
+                                                        AsyncImage(
+                                                            model =
+                                                                ImageRequest
+                                                                    .Builder(this@MainActivity)
+                                                                    .data(accountImageUrl)
+                                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                                    .crossfade(true)
+                                                                    .build(),
+                                                            contentDescription = stringResource(R.string.account),
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(28.dp)
+                                                                    .clip(CircleShape),
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.person),
+                                                            contentDescription = stringResource(R.string.account),
+                                                            tint = MaterialTheme.colorScheme.onSurface,
+                                                            modifier = Modifier.size(22.dp),
+                                                        )
+                                                    }
+                                                }
+                                            } else {
+                                                IconButton(
+                                                    onClick = { navController.navigate(Screens.Search.route) },
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.search),
+                                                        contentDescription = stringResource(R.string.search),
+                                                        tint = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.size(22.dp),
+                                                    )
+                                                }
                                             }
 
                                             IconButton(
@@ -1072,6 +1106,7 @@ class MainActivity : FragmentActivity() {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.Center,
+                                                    modifier = Modifier.padding(horizontal = 2.dp),
                                                 ) {
                                                     Text(
                                                         text = "अ",
@@ -1219,7 +1254,6 @@ class MainActivity : FragmentActivity() {
                                         pureBlack = pureBlack,
                                         slimNav = slimNav,
                                         onSearchLongClick = onSearchLongClick,
-                                        onHomeLongHold = { showAccountDialog = true },
                                         modifier =
                                             Modifier
                                                 .align(Alignment.BottomCenter)

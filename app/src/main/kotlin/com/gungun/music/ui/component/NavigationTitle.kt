@@ -55,17 +55,14 @@ fun NavigationTitle(
     showViewAll: Boolean? = null,
     showNavigationArrows: Boolean = false,
 ) {
-    val shouldShowViewAll = showViewAll ?: (
-        !title.equals("Top Picks", ignoreCase = true) &&
-        !title.equals("Featured Artists", ignoreCase = true)
-    )
+    val shouldShowViewAll = showViewAll ?: (onViewAllClick != null || onClick != null)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)
     ) {
         thumbnail?.let {
             it.invoke()
@@ -74,13 +71,23 @@ fun NavigationTitle(
 
         Column(
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (onClick != null) {
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onClick)
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             label?.let { lbl ->
                 Text(
                     text = lbl.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.sp,
+                        letterSpacing = 1.1.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = MaterialTheme.colorScheme.primary,
@@ -92,14 +99,13 @@ fun NavigationTitle(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
+                    letterSpacing = (-0.4).sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
-                modifier = Modifier.clickable(enabled = onClick != null) { onClick?.invoke() }
             )
         }
 
@@ -107,21 +113,40 @@ fun NavigationTitle(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // View All pill button
-            if (shouldShowViewAll) {
+            // Explicit Play All action button
+            if (onPlayAllClick != null) {
                 Surface(
-                    onClick = { onViewAllClick?.invoke() ?: onClick?.invoke() ?: onPlayAllClick?.invoke() },
+                    onClick = onPlayAllClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    modifier = Modifier.height(32.dp)
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.play),
+                            contentDescription = stringResource(R.string.play_all),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            // View All pill button (shown only when a navigation destination exists)
+            if (shouldShowViewAll && (onViewAllClick != null || onClick != null)) {
+                Surface(
+                    onClick = { onViewAllClick?.invoke() ?: onClick?.invoke() },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.height(34.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.padding(horizontal = 14.dp)
                     ) {
                         Text(
-                            text = "View All",
+                            text = stringResource(R.string.view_all),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -142,7 +167,7 @@ fun NavigationTitle(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             painter = painterResource(R.drawable.navigate_before),
-                            contentDescription = "Previous",
+                            contentDescription = stringResource(R.string.previous_page),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
@@ -159,7 +184,7 @@ fun NavigationTitle(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             painter = painterResource(R.drawable.navigate_next),
-                            contentDescription = "Next",
+                            contentDescription = stringResource(R.string.next_page),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )

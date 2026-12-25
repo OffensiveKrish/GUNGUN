@@ -195,6 +195,7 @@ fun ContentSettings(
     if (showProxyConfigurationDialog) {
         var expandedDropdown by remember { mutableStateOf(false) }
 
+        var tempProxyType by rememberSaveable { mutableStateOf(proxyType) }
         var tempProxyUrl by rememberSaveable { mutableStateOf(proxyUrl) }
         var tempProxyUsername by rememberSaveable { mutableStateOf(proxyUsername) }
         var tempProxyPassword by rememberSaveable { mutableStateOf(proxyPassword) }
@@ -218,7 +219,7 @@ fun ContentSettings(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
-                            value = proxyType.name,
+                            value = tempProxyType.name,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(stringResource(R.string.proxy_type)) },
@@ -238,7 +239,7 @@ fun ContentSettings(
                                 DropdownMenuItem(
                                     text = { Text(type.name) },
                                     onClick = {
-                                        onProxyTypeChange(type)
+                                        tempProxyType = type
                                         expandedDropdown = false
                                     }
                                 )
@@ -292,6 +293,7 @@ fun ContentSettings(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        onProxyTypeChange(tempProxyType)
                         onProxyUrlChange(tempProxyUrl)
                         onProxyUsernameChange(if (authEnabled) tempProxyUsername else "")
                         onProxyPasswordChange(if (authEnabled) tempProxyPassword else "")

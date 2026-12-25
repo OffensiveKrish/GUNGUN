@@ -20,16 +20,26 @@ class MoodAndGenresViewModel
 @Inject
 constructor() : ViewModel() {
     val moodAndGenres = MutableStateFlow<List<MoodAndGenres>?>(null)
+    val isLoading = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
 
     init {
+        loadMoodAndGenres()
+    }
+
+    fun loadMoodAndGenres() {
         viewModelScope.launch {
+            isLoading.value = true
+            error.value = null
             YouTube
                 .moodAndGenres()
                 .onSuccess {
                     moodAndGenres.value = it
                 }.onFailure {
+                    error.value = it.message ?: "Failed to load"
                     reportException(it)
                 }
+            isLoading.value = false
         }
     }
 }

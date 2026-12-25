@@ -66,6 +66,8 @@ class ArtistViewModel @Inject constructor(
     val artistId = savedStateHandle.get<String>("artistId")!!
     private val isPodcastChannel = savedStateHandle.get<Boolean>("isPodcastChannel") ?: false
     var artistPage by mutableStateOf<ArtistPage?>(null)
+    val isLoading = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
 
     // Track API subscription state separately
     private val _apiSubscribed = MutableStateFlow<Boolean?>(null)
@@ -142,6 +144,8 @@ class ArtistViewModel @Inject constructor(
 
     fun fetchArtistsFromYTM() {
         viewModelScope.launch {
+            isLoading.value = true
+            error.value = null
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
@@ -255,7 +259,10 @@ class ArtistViewModel @Inject constructor(
                     }
                     // Store API subscription state
                     _apiSubscribed.value = resolvedPage.isSubscribed
+                    isLoading.value = false
                 }.onFailure {
+                    error.value = it.message ?: "Failed to load"
+                    isLoading.value = false
                     reportException(it)
                 }
         }

@@ -69,6 +69,7 @@ import com.gungun.music.models.toMediaMetadata
 import com.gungun.music.playback.queues.ListQueue
 import com.gungun.music.playback.queues.YouTubeQueue
 import com.gungun.music.ui.component.ChipsRow
+import com.gungun.music.ui.component.EmptyPlaceholder
 import com.gungun.music.ui.component.HideOnScrollFAB
 import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.LocalMenuState
@@ -244,10 +245,20 @@ fun HistoryScreen(
             }
 
             if (historySource == HistorySource.REMOTE && isLoggedIn) {
+                if (filteredRemoteContent.isNullOrEmpty()) {
+                    item(key = "remote_history_empty") {
+                        EmptyPlaceholder(
+                            icon = R.drawable.history,
+                            text = stringResource(R.string.history_empty_title),
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
                 filteredRemoteContent?.forEach { section ->
                     stickyHeader {
                         NavigationTitle(
                             title = section.title,
+                            showViewAll = false,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -312,10 +323,20 @@ fun HistoryScreen(
                     }
                 }
             } else {
+                if (filteredEvents.isEmpty()) {
+                    item(key = "local_history_empty") {
+                        EmptyPlaceholder(
+                            icon = R.drawable.history,
+                            text = stringResource(R.string.history_empty_title),
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
                 filteredEvents.forEach { (dateAgo, dateEvents) ->
                     stickyHeader {
                         NavigationTitle(
                             title = dateAgoToString(dateAgo),
+                            showViewAll = false,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -361,7 +382,7 @@ fun HistoryScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
                                 }
@@ -472,7 +493,7 @@ fun HistoryScreen(
                 IconButton(onClick = onExitSelectionMode) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.dismiss),
                     )
                 }
             } else {
@@ -493,7 +514,7 @@ fun HistoryScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.dismiss),
                     )
                 }
             }
@@ -542,7 +563,7 @@ fun HistoryScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.search),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.search),
                     )
                 }
             }

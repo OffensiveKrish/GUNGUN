@@ -76,6 +76,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.SavedStateHandle
 import com.gungun.music.LocalNavController
+import com.gungun.music.ui.theme.BrandAccentRose
 import com.gungun.innertube.models.WatchEndpoint
 import com.gungun.innertube.utils.YouTubeUrlParser
 import com.gungun.music.LocalDatabase
@@ -441,7 +442,7 @@ fun SearchScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.dismiss),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -467,7 +468,7 @@ fun SearchScreen(
                                 .background(
                                     color =
                                         if (isListening) {
-                                            Color(0xFFE50914)
+                                            BrandAccentRose
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
                                         },
@@ -491,7 +492,7 @@ fun SearchScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.more_options),
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
