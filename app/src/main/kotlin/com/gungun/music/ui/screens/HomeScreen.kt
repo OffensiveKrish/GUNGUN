@@ -2639,8 +2639,15 @@ fun HomeScreen(
                                             }
                                         },
                                         onViewAllClick = {
-                                            val query = "${sectionData.title} ${sectionData.label ?: ""}".trim()
-                                            navController.navigate(SearchRoutes.resultRoute(query))
+                                            val ep = sectionData.endpoint
+                                            if (ep != null && ep.params != null) {
+                                                navController.navigate("youtube_browse/${ep.browseId}?params=${ep.params}")
+                                            } else if (ep != null) {
+                                                navController.navigate("browse/${ep.browseId}")
+                                            } else {
+                                                val query = "${sectionData.title} ${sectionData.label ?: ""}".trim()
+                                                navController.navigate(SearchRoutes.resultRoute(query))
+                                            }
                                         },
                                     )
 

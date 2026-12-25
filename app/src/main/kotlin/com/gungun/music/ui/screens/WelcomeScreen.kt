@@ -50,7 +50,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -105,10 +104,6 @@ private val WelcomePlum = Color(0xFF8B5CF6)
 private val WelcomeObsidian = Color(0xFF0A090F)
 private val WelcomeTextSecondary = Color(0xFFB9B5C7)
 
-private val FeaturedWelcomeLanguageCodes = listOf(
-    "hi", "bn", "en", "pa", "ta", "te", "ml", "kn", "mr", "gu", "bho", "as", "or", "raj", "bgc", "ur",
-)
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(
@@ -117,7 +112,9 @@ fun WelcomeScreen(
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
-    var selectedLanguages by remember(initialLanguages) { mutableStateOf(initialLanguages) }
+    var selectedLanguages by remember(initialLanguages) {
+        mutableStateOf(MusicLanguages.sanitize(initialLanguages))
+    }
     val primaryCtaFocus = remember { FocusRequester() }
     var skipFocused by remember { mutableStateOf(false) }
     var ctaFocused by remember { mutableStateOf(false) }
@@ -334,9 +331,6 @@ fun WelcomeScreen(
                             onToggleLanguage = { code ->
                                 selectedLanguages =
                                     if (code in selectedLanguages) selectedLanguages - code else selectedLanguages + code
-                            },
-                            onApplyPreset = { codes ->
-                                selectedLanguages = codes
                             },
                         )
                         else -> WelcomeHighlightsPage()
@@ -575,12 +569,8 @@ private fun WelcomeHeroPage(wavePhase: Float) {
 private fun WelcomeLanguagesPage(
     selectedLanguages: Set<String>,
     onToggleLanguage: (String) -> Unit,
-    onApplyPreset: (Set<String>) -> Unit,
 ) {
-    val languages = remember {
-        FeaturedWelcomeLanguageCodes.mapNotNull { MusicLanguages.getByCode(it) }
-    }
-    var selectedStateCode by remember { mutableStateOf<String?>(null) }
+    val languages = remember { MusicLanguages.SUPPORTED }
 
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -632,58 +622,7 @@ private fun WelcomeLanguagesPage(
             modifier = Modifier.padding(horizontal = 8.dp),
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = stringResource(R.string.music_languages_state_picker_label),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = WelcomeTextSecondary,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            MusicLanguages.INDIAN_STATE_PRESETS.forEach { preset ->
-                val isStateSelected = selectedStateCode == preset.code
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .height(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isStateSelected) WelcomeCoral.copy(alpha = 0.28f)
-                            else Color.White.copy(alpha = 0.06f),
-                        )
-                        .border(
-                            1.dp,
-                            if (isStateSelected) WelcomeCoral.copy(alpha = 0.9f)
-                            else Color.White.copy(alpha = 0.14f),
-                            CircleShape,
-                        )
-                        .clickable {
-                            selectedStateCode = preset.code
-                            onApplyPreset(preset.languageCodes)
-                        }
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = preset.name,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (isStateSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = if (isStateSelected) Color.White else WelcomeTextSecondary,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),

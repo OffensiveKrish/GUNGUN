@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,9 +54,12 @@ fun MultiSelectLanguageDialog(
     onDismiss: () -> Unit,
     onLanguagesSelected: (Set<String>) -> Unit,
 ) {
-    val tempSelection = remember { mutableStateListOf<String>().apply { addAll(selectedLanguages) } }
+    val tempSelection = remember {
+        mutableStateListOf<String>().apply {
+            addAll(MusicLanguages.sanitize(selectedLanguages))
+        }
+    }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedStateCode by remember { mutableStateOf<String?>(null) }
 
     val filteredLanguages = remember(searchQuery) {
         if (searchQuery.isBlank()) {
@@ -144,63 +146,6 @@ fun MultiSelectLanguageDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    text = stringResource(R.string.music_languages_state_picker_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Spacer(Modifier.height(6.dp))
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(MusicLanguages.INDIAN_STATE_PRESETS, key = { it.code }) { preset ->
-                        val isActiveState = selectedStateCode == preset.code
-                        Surface(
-                            onClick = {
-                                selectedStateCode = preset.code
-                                tempSelection.clear()
-                                tempSelection.addAll(preset.languageCodes)
-                            },
-                            shape = CircleShape,
-                            color =
-                                if (isActiveState) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                },
-                            border =
-                                if (isActiveState) {
-                                    null
-                                } else {
-                                    androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    )
-                                },
-                        ) {
-                            Text(
-                                text = preset.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isActiveState) FontWeight.SemiBold else FontWeight.Medium,
-                                color =
-                                    if (isActiveState) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            )
-                        }
-                    }
-                }
-
                 Spacer(Modifier.height(8.dp))
 
                 Row(
@@ -209,7 +154,6 @@ fun MultiSelectLanguageDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = {
-                        selectedStateCode = null
                         tempSelection.clear()
                         tempSelection.addAll(MusicLanguages.SUPPORTED.map { it.code })
                     }) {
@@ -217,10 +161,7 @@ fun MultiSelectLanguageDialog(
                     }
 
                     TextButton(
-                        onClick = {
-                            selectedStateCode = null
-                            tempSelection.clear()
-                        },
+                        onClick = { tempSelection.clear() },
                         enabled = tempSelection.isNotEmpty(),
                     ) {
                         Text(stringResource(R.string.music_languages_clear))
@@ -341,7 +282,7 @@ fun MultiSelectLanguageDialog(
 
                     Button(
                         onClick = {
-                            onLanguagesSelected(tempSelection.toSet())
+                            onLanguagesSelected(MusicLanguages.sanitize(tempSelection.toSet()))
                             onDismiss()
                         },
                         shape = RoundedCornerShape(20.dp),

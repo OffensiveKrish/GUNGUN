@@ -65,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -758,6 +759,7 @@ class HomeViewModel @Inject constructor(
         if (isRefreshing.value) return
         isRefreshing.value = true
         languageFeedCache.clear()
+        languageBrowseCache.clear()
         lastLoadedLanguageSet = null
         viewModelScope.launch(Dispatchers.IO) {
             // If a chip is selected, reload the chip's content instead of the default home
@@ -863,7 +865,8 @@ class HomeViewModel @Inject constructor(
             context.dataStore.data
                 .map { it[MusicLanguagesKey] ?: emptySet() }
                 .distinctUntilChanged()
-                .collect { languages ->
+                .collect { rawLanguages ->
+                    val languages = MusicLanguages.sanitize(rawLanguages)
                     selectedMusicLanguages.value = languages
                     com.gungun.music.jiosaavn.SaavnService.preferredLanguages = languages.toList()
                     reloadLanguageFeeds(languages)
@@ -917,11 +920,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun updateSelectedMusicLanguages(languages: Set<String>) {
+        val sanitized = MusicLanguages.sanitize(languages)
         languageFeedCache.clear()
+        languageBrowseCache.clear()
         lastLoadedLanguageSet = null
         viewModelScope.launch(Dispatchers.IO) {
             context.safeDataStoreEdit {
-                it[MusicLanguagesKey] = languages
+                it[MusicLanguagesKey] = sanitized
             }
         }
     }
@@ -933,8 +938,29 @@ class HomeViewModel @Inject constructor(
     )
 
     private val languageFeedCache = ConcurrentHashMap<String, List<YTItem>>()
+    private val languageBrowseCache = ConcurrentHashMap<String, List<HomePage.Section>>()
 
-    private fun getCategoriesForLanguage(langCode: String, langName: String): List<LanguageCategorySpec> {
+    /**
+     * Native YouTube Music `FEmusic_moods_and_genres_category` browse params.
+     * Each language loads all curated shelves (Songs, Playlists, Albums, Videos)
+     * in a single fast request without triggering `youtubei/v1/search` rate limits.
+     */
+    private val languageBrowseParams = mapOf(
+        "hi" to "ggMPOg1uX2ZvbzNJMzJwRkFT", // Hindi
+        "bn" to "ggMPOg1uX1ZEZzBvYUp0TGNI", // Bengali
+        "en" to "ggMPOg1uX1lLQkxHbHhWQUUy", // English (Pop)
+        "ta" to "ggMPOg1uX2p2emtjU3J3ZVFB", // Tamil
+        "te" to "ggMPOg1uX0syaEVmTXhSOVl6", // Telugu
+        "pa" to "ggMPOg1uX1ZKNkRodjF2YWxv", // Punjabi
+        "ml" to "ggMPOg1uX050dDRiSWN3R1ZN", // Malayalam
+        "kn" to "ggMPOg1uX29zOEp0MzY3djA5", // Kannada
+        "mr" to "ggMPOg1uX2Y4V2dyOWVRUHZm", // Marathi
+        "gu" to "ggMPOg1uX0RXaUs0U3dTcWtD", // Gujarati
+        "bho" to "ggMPOg1uX05iYWtoenBuUkZX", // Bhojpuri
+        "bgc" to "ggMPOg1uXzVTb3lITFZwQ2w1", // Haryanvi
+    )
+
+    private fun getFallbackQueriesForLanguage(langCode: String, langName: String): List<LanguageCategorySpec> {
         val langTag = when (langCode.lowercase()) {
             "hi" -> "Hindi"
             "bn" -> "Bengali"
@@ -956,18 +982,10 @@ class HomeViewModel @Inject constructor(
             else -> langName
         }
 
-        val currentYear = LocalDate.now().year
+        // Keep fallback strictly lightweight (max 2 queries) to avoid Google search rate limits.
         return listOf(
-            LanguageCategorySpec("Top Charts", "Top Charts $langTag Hits Top 50", langTag),
-            LanguageCategorySpec("Trending Songs", "Trending $langTag Songs", langTag),
-            LanguageCategorySpec("Top Playlists", "Top $langTag Playlists Best Hits", langTag),
-            LanguageCategorySpec("New Releases", "Latest New Releases $langTag Songs Albums", langTag),
-            LanguageCategorySpec("Romance", "Romance $langTag Romantic Love Songs Hits", langTag),
-            LanguageCategorySpec("Back to the 90s", "Back to the 90s $langTag 1990s Evergreen Hits", langTag),
-            LanguageCategorySpec("Top Streamed Artists", "Top Streamed $langTag Artists Singers", langTag),
-            LanguageCategorySpec("Recap $currentYear", "Best $langTag Songs $currentYear Top Hits", langTag),
-            LanguageCategorySpec("Bhakti", "$langTag Bhakti Devotional Songs Bhajans Aarti", langTag),
-            LanguageCategorySpec("Retro Playlists", "Retro Playlists $langTag Golden Classics 70s 80s", langTag),
+            LanguageCategorySpec("Top Hits", "$langTag Top Songs", langTag),
+            LanguageCategorySpec("Playlists", "Best $langTag Playlists", langTag),
         )
     }
 
@@ -984,12 +1002,8 @@ class HomeViewModel @Inject constructor(
         val resolvedLang = effectiveAppLocale.language.ifBlank { systemLocale.language }
         val regionDefaults = MusicLanguages.defaultForRegion(resolvedCountry, resolvedLang)
 
-        val effectiveLanguages =
-            if (languages.isEmpty()) {
-                regionDefaults
-            } else {
-                languages.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet().ifEmpty { regionDefaults }
-            }
+        val sanitized = MusicLanguages.sanitize(languages)
+        val effectiveLanguages = sanitized.ifEmpty { regionDefaults }
 
         if (
             !force &&
@@ -1012,97 +1026,143 @@ class HomeViewModel @Inject constructor(
                 val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
                 val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
-                val languageCategoryLists = effectiveLanguages.mapNotNull { langCode ->
-                    val lang = MusicLanguages.getByCode(langCode) ?: return@mapNotNull null
-                    getCategoriesForLanguage(lang.code, lang.name)
-                }
+                val selectedEntries = MusicLanguages.SUPPORTED.filter { it.code in effectiveLanguages }
+                val semaphore = Semaphore(3)
+                val sectionsByLang = ConcurrentHashMap<Int, List<HomePage.Section>>()
 
-                // Interleave categories across selected languages so Trending/Charts are grouped across languages.
-                val maxCategories = languageCategoryLists.maxOfOrNull { it.size } ?: 0
-                val orderedCategories = mutableListOf<LanguageCategorySpec>()
-                for (level in 0 until maxCategories) {
-                    for (catList in languageCategoryLists) {
-                        if (level < catList.size) {
-                            orderedCategories.add(catList[level])
+                fun publishCurrentSections() {
+                    if (languageFeedGeneration.get() != generation) return
+                    val ordered = mutableListOf<HomePage.Section>()
+                    val lists = selectedEntries.indices.mapNotNull { sectionsByLang[it] }
+                    val maxDepth = lists.maxOfOrNull { it.size } ?: 0
+                    for (depth in 0 until maxDepth) {
+                        for (langList in lists) {
+                            if (depth < langList.size) {
+                                ordered.add(langList[depth])
+                            }
                         }
                     }
+                    languageFeedSections.value = ordered
                 }
 
-                val categoryLimit = maxOf(12, effectiveLanguages.size * 2).coerceAtMost(24)
-                val semaphore = Semaphore(3)
-                val sectionMap = ConcurrentHashMap<Int, HomePage.Section>()
-                val cappedCategories = orderedCategories.take(categoryLimit)
-
                 coroutineScope {
-                    cappedCategories.mapIndexed { index, spec ->
+                    selectedEntries.mapIndexed { langIndex, lang ->
                         launch(Dispatchers.IO) {
                             semaphore.withPermit {
                                 if (languageFeedGeneration.get() != generation) return@withPermit
 
-                                if (!force) {
-                                    val cached = languageFeedCache[spec.query]
-                                    if (!cached.isNullOrEmpty()) {
-                                        if (languageFeedGeneration.get() != generation) return@withPermit
-                                        sectionMap[index] = HomePage.Section(
-                                            title = spec.title,
-                                            label = spec.label,
-                                            thumbnail = null,
-                                            endpoint = null,
-                                            items = cached,
-                                        )
-                                        languageFeedSections.value = sectionMap.entries
-                                            .sortedBy { it.key }
-                                            .map { it.value }
+                                val code = lang.code.lowercase()
+                                val browseParams = languageBrowseParams[code]
+
+                                if (browseParams != null) {
+                                    if (!force) {
+                                        val cachedSections = languageBrowseCache[code]
+                                        if (!cachedSections.isNullOrEmpty()) {
+                                            sectionsByLang[langIndex] = cachedSections
+                                            publishCurrentSections()
+                                            return@withPermit
+                                        }
+                                    }
+
+                                    val endpoint = BrowseEndpoint(
+                                        browseId = "FEmusic_moods_and_genres_category",
+                                        params = browseParams,
+                                    )
+                                    val browseResult = withTimeoutOrNull(12_000L) {
+                                        YouTube.browse(endpoint.browseId, endpoint.params)
+                                    }
+                                    browseResult?.onFailure { err ->
+                                        Timber.w(err, "Language browse failed for %s (%s)", lang.name, code)
+                                    }
+
+                                    val builtSections =
+                                        browseResult?.getOrNull()
+                                            ?.items
+                                            .orEmpty()
+                                            .mapNotNull { shelf ->
+                                                val items =
+                                                    shelf.items
+                                                        .filterOutNulls()
+                                                        .filterExplicit(hideExplicit)
+                                                        .filterVideoSongs(hideVideoSongs)
+                                                        .filterYoutubeShorts(hideYoutubeShorts)
+                                                        .distinctBy { it.id }
+                                                        .take(20)
+                                                if (items.isEmpty()) {
+                                                    null
+                                                } else {
+                                                    HomePage.Section(
+                                                        title = shelf.title?.takeIf { it.isNotBlank() } ?: "Top Picks",
+                                                        label = lang.name,
+                                                        thumbnail = null,
+                                                        endpoint = endpoint,
+                                                        items = items,
+                                                    )
+                                                }
+                                            }
+
+                                    if (builtSections.isNotEmpty() && languageFeedGeneration.get() == generation) {
+                                        languageBrowseCache[code] = builtSections
+                                        sectionsByLang[langIndex] = builtSections
+                                        publishCurrentSections()
                                         return@withPermit
                                     }
                                 }
 
-                                val summaryResult = YouTube.searchSummary(spec.query)
-                                summaryResult.onFailure { err ->
-                                    Timber.w(err, "Language feed searchSummary failed for query=%s", spec.query)
-                                }
+                                // Fallback strictly for languages without native browse params or if browse returned empty.
+                                val fallbackSections = mutableListOf<HomePage.Section>()
+                                for (spec in getFallbackQueriesForLanguage(code, lang.name)) {
+                                    if (languageFeedGeneration.get() != generation) return@withPermit
 
-                                val filteredItems = mutableListOf<YTItem>()
-                                summaryResult.getOrNull()?.summaries?.forEach { summary ->
-                                    filteredItems.addAll(
-                                        summary.items
-                                            .filterOutNulls()
-                                            .filterExplicit(hideExplicit)
-                                            .filterVideoSongs(hideVideoSongs)
-                                            .filterYoutubeShorts(hideYoutubeShorts),
-                                    )
-                                }
-
-                                var distinctItems = filteredItems.distinctBy { it.id }.take(15)
-                                if (distinctItems.isEmpty()) {
-                                    val fallbackResult = YouTube.search(spec.query, YouTube.SearchFilter.FILTER_SONG)
-                                    fallbackResult.onFailure { err ->
-                                        Timber.w(err, "Language feed fallback search failed for query=%s", spec.query)
+                                    val cached = if (!force) languageFeedCache[spec.query] else null
+                                    if (!cached.isNullOrEmpty()) {
+                                        fallbackSections.add(
+                                            HomePage.Section(
+                                                title = spec.title,
+                                                label = spec.label,
+                                                thumbnail = null,
+                                                endpoint = null,
+                                                items = cached,
+                                            ),
+                                        )
+                                        continue
                                     }
-                                    distinctItems =
-                                        fallbackResult.getOrNull()
-                                            ?.items
-                                            .orEmpty()
-                                            .filterOutNulls()
-                                            .filterExplicit(hideExplicit)
-                                            .filterVideoSongs(hideVideoSongs)
-                                            .filterYoutubeShorts(hideYoutubeShorts)
-                                            .distinctBy { it.id }
-                                            .take(15)
+
+                                    val summaryResult = withTimeoutOrNull(10_000L) {
+                                        YouTube.searchSummary(spec.query)
+                                    }
+                                    summaryResult?.onFailure { err ->
+                                        Timber.w(err, "Language fallback search failed for query=%s", spec.query)
+                                    }
+
+                                    val items = mutableListOf<YTItem>()
+                                    summaryResult?.getOrNull()?.summaries?.forEach { summary ->
+                                        items.addAll(
+                                            summary.items
+                                                .filterOutNulls()
+                                                .filterExplicit(hideExplicit)
+                                                .filterVideoSongs(hideVideoSongs)
+                                                .filterYoutubeShorts(hideYoutubeShorts),
+                                        )
+                                    }
+                                    val distinctItems = items.distinctBy { it.id }.take(15)
+                                    if (distinctItems.isNotEmpty()) {
+                                        languageFeedCache[spec.query] = distinctItems
+                                        fallbackSections.add(
+                                            HomePage.Section(
+                                                title = spec.title,
+                                                label = spec.label,
+                                                thumbnail = null,
+                                                endpoint = null,
+                                                items = distinctItems,
+                                            ),
+                                        )
+                                    }
                                 }
 
-                                if (distinctItems.isNotEmpty() && languageFeedGeneration.get() == generation) {
-                                    languageFeedCache[spec.query] = distinctItems
-                                    sectionMap[index] = HomePage.Section(
-                                        title = spec.title,
-                                        label = spec.label,
-                                        thumbnail = null,
-                                        endpoint = null,
-                                        items = distinctItems,
-                                    )
-                                    languageFeedSections.value = sectionMap.entries
-                                        .sortedBy { it.key }
-                                        .map { it.value }
+                                if (fallbackSections.isNotEmpty() && languageFeedGeneration.get() == generation) {
+                                    sectionsByLang[langIndex] = fallbackSections
+                                    publishCurrentSections()
                                 }
                             }
                         }
@@ -1110,7 +1170,7 @@ class HomeViewModel @Inject constructor(
                 }
 
                 if (languageFeedGeneration.get() == generation) {
-                    languageFeedFailed.value = sectionMap.isEmpty()
+                    languageFeedFailed.value = sectionsByLang.isEmpty()
                 }
             } finally {
                 if (languageFeedGeneration.get() == generation) {

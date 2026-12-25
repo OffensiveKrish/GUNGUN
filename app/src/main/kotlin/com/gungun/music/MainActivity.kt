@@ -1406,7 +1406,7 @@ class MainActivity : FragmentActivity() {
                             onDismiss = { showMusicLanguagesDialog = false },
                             onLanguagesSelected = { newLangs ->
                                 showMusicLanguagesDialog = false
-                                onSelectedMusicLanguagesChange(newLangs)
+                                onSelectedMusicLanguagesChange(com.gungun.music.models.MusicLanguages.sanitize(newLangs))
                             },
                         )
                     }
@@ -1530,7 +1530,7 @@ class MainActivity : FragmentActivity() {
                                     safeDataStoreEdit { settings ->
                                         settings[WelcomeSeenKey] = true
                                         settings[LastSeenVersionKey] = BuildConfig.BASE_VERSION_NAME
-                                        settings[MusicLanguagesKey] = pickedLanguages
+                                        settings[MusicLanguagesKey] = com.gungun.music.models.MusicLanguages.sanitize(pickedLanguages)
                                     }
                                 }
                             },

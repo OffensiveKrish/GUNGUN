@@ -1119,7 +1119,7 @@
     <string name="welcome_chip_ad_free">Ad-Free</string>
     <string name="welcome_chip_lyrics">Synced Lyrics</string>
     <string name="welcome_chip_offline">Offline Mode</string>
-    <string name="welcome_chip_languages">17+ Languages</string>
+    <string name="welcome_chip_languages">17 Languages</string>
     <string name="welcome_languages_title">Personalize your discovery</string>
     <string name="welcome_languages_subtitle">Choose your music languages for curated Home feeds, playlists, artists, and albums. Change anytime in Settings.</string>
     <string name="welcome_features_title">Music, tailored to you</string>
@@ -1163,5 +1163,4 @@
     <string name="recap_summary_artists_label">Artists</string>
     <string name="language_feed_loading_fmt">Loading music for %1$s…</string>
     <string name="language_feed_failed_fmt">Couldn\'t load %1$s music right now</string>
-    <string name="music_languages_state_picker_label">Quick pick by Indian state</string>
 </resources>

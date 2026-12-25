@@ -30,7 +30,7 @@ Get the official, signed Android APK directly from our GitHub Releases:
 
 | Package | Download Link | Description |
 | :--- | :--- | :--- |
-| **Release APK** | [**Download Gungun Release APK (v2026.12.1)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.12.1.apk) | Official signed universal build (Optimized) |
+| **Release APK** | [**Download Gungun Release APK (v2026.12.2)**](https://github.com/OffensiveKrish/GUNGUN/releases/latest/download/Gungun-Music-Release-v2026.12.2.apk) | Official signed universal build (Optimized) |
 
 All releases and version history can be found on the [GitHub Releases Page](https://github.com/OffensiveKrish/GUNGUN/releases).
 

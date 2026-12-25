@@ -1,3 +1,13 @@
+---v2026.12.2
+# Gungun Music v2026.12.2 — Final Release (Native Language Browse & 17 Approved Languages)
+
+## What's New
+- **Fast Native Language Browse (`HomeViewModel`, `HomeScreen`)**: Replaced burst `youtubei/v1/search` requests (which hit Google automated-query rate limits and hung for 60s+) with YouTube Music's native `FEmusic_moods_and_genres_category` browse endpoint for 12 approved languages (`hi`, `bn`, `en`, `ta`, `te`, `pa`, `ml`, `kn`, `mr`, `gu`, `bho`, `bgc`), instant in-memory section caching, lightweight `10s`-timed fallback for the remaining 5 (`as`, `or`, `ur`, `sa`, `raj`), and direct `youtube_browse/...` navigation on "View all". Verified live with Bengali loading **Songs**, **Featured playlists**, and **Community playlists** in seconds.
+- **Strict 17-Language Content Selection**: Restricted content-language selection across Mobile and TV (`WelcomeScreen`, `MultiSelectLanguageDialog`, `ContentSettings`) strictly to the 17 approved languages (`hi`, `bn`, `en`, `ta`, `te`, `pa`, `ml`, `kn`, `mr`, `gu`, `bho`, `as`, `or`, `ur`, `sa`, `raj`, `bgc`), removing all foreign languages, state presets, country names, flags, and regional names, and sanitizing saved codes at every read/write boundary.
+- **Tests**: Updated `MusicLanguagesDefaultTest` to verify exact 17-language list and order, `sanitize()`, display formatting, and approved-only `defaultForRegion()`.
+
+**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.12.1...v2026.12.2
+
 ---v2026.12.1
 # Gungun Music v2026.12.1 — Language Feed Fix & Indian State Quick-Picker
 

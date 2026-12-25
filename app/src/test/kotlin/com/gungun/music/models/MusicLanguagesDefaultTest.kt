@@ -4,48 +4,73 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MusicLanguagesDefaultTest {
+    private val expectedOrderedLanguages = listOf(
+        MusicLanguage("hi", "Hindi", "हिन्दी"),
+        MusicLanguage("bn", "Bengali", "বাংলা"),
+        MusicLanguage("en", "English", "English"),
+        MusicLanguage("ta", "Tamil", "தமிழ்"),
+        MusicLanguage("te", "Telugu", "తెలుగు"),
+        MusicLanguage("pa", "Punjabi", "ਪੰਜਾਬੀ"),
+        MusicLanguage("ml", "Malayalam", "മലയാളം"),
+        MusicLanguage("kn", "Kannada", "ಕನ್ನಡ"),
+        MusicLanguage("mr", "Marathi", "मराठी"),
+        MusicLanguage("gu", "Gujarati", "ગુજરાતી"),
+        MusicLanguage("bho", "Bhojpuri", "भोजपुरी"),
+        MusicLanguage("as", "Assamese", "অসমীয়া"),
+        MusicLanguage("or", "Odia", "ଓଡ଼ିଆ"),
+        MusicLanguage("ur", "Urdu", "اردو"),
+        MusicLanguage("sa", "Sanskrit", "संस्कृतम्"),
+        MusicLanguage("raj", "Rajasthani", "राजस्थानी"),
+        MusicLanguage("bgc", "Haryanvi", "हरियाणवी"),
+    )
+
     @Test
-    fun indiaDefaultsToHindiAndEnglishWhenNoRegionalLocale() {
-        assertEquals(setOf("hi", "en"), MusicLanguages.defaultForRegion("IN", "en"))
-        assertEquals(setOf("hi", "en"), MusicLanguages.defaultForRegion("in", "hi"))
+    fun supportedListContainsOnlyThe17ApprovedLanguagesInExactOrder() {
+        assertEquals(17, MusicLanguages.SUPPORTED.size)
+        assertEquals(expectedOrderedLanguages, MusicLanguages.SUPPORTED)
     }
 
     @Test
-    fun indiaPairsRegionalDeviceLanguageWithHindi() {
+    fun sanitizeDropsAllForeignAndUnknownLanguages() {
+        val raw = setOf("hi", "bn", "ko", "ja", "es", "fr", "de", "pt", "ar", "ru", "id", "tr", "it", "zh", "xx", "TA")
+        assertEquals(setOf("hi", "bn", "ta"), MusicLanguages.sanitize(raw))
+    }
+
+    @Test
+    fun displayNameMatchesExpectedFormat() {
+        assertEquals("Hindi – हिन्दी", MusicLanguages.getDisplayName("hi"))
+        assertEquals("English", MusicLanguages.getDisplayName("en"))
+        assertEquals("Haryanvi – हरियाणवी", MusicLanguages.getDisplayName("bgc"))
+    }
+
+    @Test
+    fun defaultForRegionOnlyReturnsApprovedLanguages() {
+        val approved = expectedOrderedLanguages.map { it.code }.toSet()
+        val samples = listOf(
+            "IN" to "en",
+            "IN" to "bn",
+            "IN" to "ta",
+            "IN" to "te",
+            "BD" to "bn",
+            "PK" to "ur",
+            "NP" to "hi",
+            "LK" to "ta",
+            "US" to "en",
+            "JP" to "ja",
+            "KR" to "ko",
+            "ZZ" to "fr",
+            null to null,
+        )
+        samples.forEach { (cc, lang) ->
+            val result = MusicLanguages.defaultForRegion(cc, lang)
+            assert(result.isNotEmpty()) { "Empty default for $cc/$lang" }
+            assert(result.all { it in approved }) { "Non-approved code in $result for $cc/$lang" }
+        }
+        assertEquals(setOf("hi", "en"), MusicLanguages.defaultForRegion("IN", "en"))
         assertEquals(setOf("bn", "hi"), MusicLanguages.defaultForRegion("IN", "bn"))
         assertEquals(setOf("ta", "hi"), MusicLanguages.defaultForRegion("IN", "ta"))
-        assertEquals(setOf("te", "hi"), MusicLanguages.defaultForRegion("IN", "te"))
-    }
-
-    @Test
-    fun otherRegionsUseTheirRegionalLanguages() {
-        assertEquals(setOf("bn", "en"), MusicLanguages.defaultForRegion("BD", "en"))
+        assertEquals(setOf("bn", "en"), MusicLanguages.defaultForRegion("BD", "bn"))
         assertEquals(setOf("ur", "pa"), MusicLanguages.defaultForRegion("PK", "ur"))
-        assertEquals(setOf("ta", "en"), MusicLanguages.defaultForRegion("LK", "si"))
-        assertEquals(setOf("ja", "en"), MusicLanguages.defaultForRegion("JP", "ja"))
-        assertEquals(setOf("ko", "en"), MusicLanguages.defaultForRegion("KR", "ko"))
-        assertEquals(setOf("es", "en"), MusicLanguages.defaultForRegion("MX", "es"))
-        assertEquals(setOf("en"), MusicLanguages.defaultForRegion("US", "en"))
-    }
-
-    @Test
-    fun unknownRegionFallsBackToSupportedLocaleOrEnglish() {
-        assertEquals(setOf("fr", "en"), MusicLanguages.defaultForRegion("ZZ", "fr"))
-        assertEquals(setOf("en"), MusicLanguages.defaultForRegion(null, null))
-    }
-
-    @Test
-    fun allIndianStatePresetsCoverSupportedLanguages() {
-        assertEquals(36, MusicLanguages.INDIAN_STATE_PRESETS.size)
-        MusicLanguages.INDIAN_STATE_PRESETS.forEach { preset ->
-            assert(preset.languageCodes.isNotEmpty()) { "${preset.name} must have languages" }
-            preset.languageCodes.forEach { code ->
-                assert(MusicLanguages.getByCode(code) != null) { "Unsupported code $code in ${preset.name}" }
-            }
-        }
-        assertEquals(setOf("bn", "hi"), MusicLanguages.defaultForIndianState("WB"))
-        assertEquals(setOf("ta", "en"), MusicLanguages.defaultForIndianState("Tamil Nadu"))
-        assertEquals(setOf("mr", "hi"), MusicLanguages.defaultForIndianState("MH"))
-        assertEquals(setOf("te", "hi"), MusicLanguages.defaultForIndianState("Telangana"))
+        assertEquals(setOf("en"), MusicLanguages.defaultForRegion("JP", "ja"))
     }
 }

@@ -323,9 +323,9 @@ fun ContentSettings(
 
     if (showMusicLanguagesDialog) {
         MultiSelectLanguageDialog(
-            selectedLanguages = musicLanguages,
+            selectedLanguages = MusicLanguages.sanitize(musicLanguages),
             onDismiss = { showMusicLanguagesDialog = false },
-            onLanguagesSelected = onMusicLanguagesChange,
+            onLanguagesSelected = { onMusicLanguagesChange(MusicLanguages.sanitize(it)) },
         )
     }
 
@@ -338,10 +338,14 @@ fun ContentSettings(
             },
             title = stringResource(R.string.content_language),
             current = contentLanguage,
-            values = (listOf(SYSTEM_DEFAULT) + LanguageCodeToName.keys.toList()),
+            values = listOf(SYSTEM_DEFAULT) + MusicLanguages.SUPPORTED.map { it.code },
             valueText = {
-                LanguageCodeToName.getOrElse(it) { stringResource(R.string.system_default) }
-            }
+                if (it == SYSTEM_DEFAULT) {
+                    stringResource(R.string.system_default)
+                } else {
+                    MusicLanguages.getDisplayName(it)
+                }
+            },
         )
     }
 
@@ -804,7 +808,10 @@ fun ContentSettings(
                     description = {
                         Text(
                             if (musicLanguages.isEmpty()) stringResource(R.string.music_languages_empty)
-                            else musicLanguages.mapNotNull { MusicLanguages.getByCode(it)?.name }.joinToString(", ")
+                            else MusicLanguages.sanitize(musicLanguages)
+                                .mapNotNull { MusicLanguages.getByCode(it)?.name }
+                                .joinToString(", ")
+                                .ifBlank { stringResource(R.string.music_languages_empty) }
                         )
                     },
                     onClick = { showMusicLanguagesDialog = true }
