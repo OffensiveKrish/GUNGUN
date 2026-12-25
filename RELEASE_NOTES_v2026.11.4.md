@@ -26,9 +26,8 @@ This release updates `v2026.11.4` with the redesigned Now Playing screen, real-t
 - **Gapless Track Skipping & Uninterrupted Background Playback**: `StreamSingleFlight` request deduplication, adjacent-track prefetching, `playQueue()` generation guards, pre-buffered crossfade, cached hot-path preferences, `STATE_ENDED` fix, audio-focus buffering intent fix, and tuned `DefaultLoadControl` buffering.
 - **Redesigned Home, Explore, Library & Detail Screens**: Greeting hero, always-visible mood filter chips, Speed Dial grid, Recently Played history, New Releases shelf, honest offline/empty/error retry states, accessibility labels, and honest updater/settings behavior.
 
-## Downloads
-- `Gungun-Music-Release-v2026.11.4.apk` — Optimized universal release build (R8 minified, recommended)
-- `Gungun-Music-Debug-v2026.11.4.apk` — Debug build (`com.gungun.music.debug`)
+## Download
+- `Gungun-Music-Release-v2026.11.4.apk` — Official signed universal release build (`com.gungun.music`, R8 minified — updates existing installs in-place)
 
 ## Verification
 - `:innertube:test`: 37/37 passed
