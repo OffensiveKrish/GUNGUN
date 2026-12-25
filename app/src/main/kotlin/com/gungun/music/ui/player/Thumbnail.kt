@@ -11,12 +11,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,7 +75,6 @@ import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import com.gungun.music.LocalListenTogetherManager
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.CropAlbumArtKey
@@ -81,7 +85,6 @@ import com.gungun.music.constants.PlayerHorizontalPadding
 import com.gungun.music.constants.SeekExtraSeconds
 import com.gungun.music.constants.SwipeThumbnailKey
 import com.gungun.music.constants.ThumbnailCornerRadius
-import com.gungun.music.listentogether.RoomRole
 import com.gungun.music.ui.component.CastButton
 import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
@@ -121,17 +124,17 @@ private fun calculateThumbnailDimensions(
     cornerRadius: Dp = ThumbnailCornerRadius,
     isLandscape: Boolean = false
 ): ThumbnailDimensions {
-    // In landscape, use height as the constraining dimension for a square thumbnail
+    // Constrain to both width and height so compact phones, split-screen, and tablets never clip vertically.
     val effectiveSize = if (isLandscape) {
         minOf(containerWidth, containerHeight) - (horizontalPadding * 2)
     } else {
-        containerWidth - (horizontalPadding * 2)
-    }
+        minOf(containerWidth - (horizontalPadding * 2), containerHeight - 16.dp)
+    }.coerceIn(180.dp, 380.dp)
     return ThumbnailDimensions(
         itemWidth = containerWidth,
         containerSize = containerWidth,
         thumbnailSize = effectiveSize,
-        cornerRadius = cornerRadius * 2
+        cornerRadius = 24.dp,
     )
 }
 
@@ -201,7 +204,11 @@ fun Thumbnail(
     modifier: Modifier = Modifier,
     isPlayerExpanded: () -> Boolean = { true },
     isLandscape: Boolean = false,
-    isListenTogetherGuest: Boolean = false,
+    accentColor: Color = Color(0xFF9B6BFF),
+    accentSecondaryColor: Color = Color(0xFFF23A60),
+    textColorOverride: Color? = null,
+    onCollapse: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -215,9 +222,7 @@ fun Thumbnail(
     val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
 
     // Preferences - computed once
-    // Disable swipe for Listen Together guests
-    val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
-    val swipeThumbnail = swipeThumbnailPref && !isListenTogetherGuest
+    val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
     val hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
     val playerBackground by rememberEnumPreference(
@@ -225,8 +230,8 @@ fun Thumbnail(
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
     
-    // Pre-calculate text color based on background style
-    val textBackgroundColor = getTextColor(playerBackground)
+    // Pre-calculate text color based on background style (override keeps contrast over ambient scrim)
+    val textBackgroundColor = textColorOverride ?: getTextColor(playerBackground)
     
     // Grid state
     val thumbnailLazyGridState = rememberLazyGridState()
@@ -335,10 +340,12 @@ fun Thumbnail(
             ) {
                 // Now Playing header - hide in landscape mode
                 if (!isLandscape) {
-                    ThumbnailHeader(
+                    PlayerTopHeader(
                         queueTitle = queueTitle,
-                        albumTitle = mediaMetadata?.album?.title,
-                        textColor = textBackgroundColor
+                        textColor = textBackgroundColor,
+                        accentColor = accentColor,
+                        onCollapse = onCollapse,
+                        onMoreClick = onMoreClick,
                     )
                 }
                 
@@ -401,7 +408,8 @@ fun Thumbnail(
                                 playerConnection = playerConnection,
                                 context = context,
                                 isLandscape = isLandscape,
-                                isListenTogetherGuest = isListenTogetherGuest,
+                                accentColor = accentColor,
+                                accentSecondaryColor = accentSecondaryColor,
                                 currentMediaId = mediaMetadata?.id,
                                 currentMediaThumbnail = mediaMetadata?.thumbnailUrl
                             )
@@ -431,53 +439,81 @@ fun Thumbnail(
 }
 
 /**
- * Header component showing "Now Playing" and queue/album title.
+ * Header component showing collapse chevron, "Now Playing" + source subtitle, Cast, and More.
  */
 @Composable
-private fun ThumbnailHeader(
+internal fun PlayerTopHeader(
     queueTitle: String?,
-    albumTitle: String?,
     textColor: Color,
-    modifier: Modifier = Modifier
+    accentColor: Color,
+    onCollapse: (() -> Unit)?,
+    onMoreClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val listenTogetherRoleState = listenTogetherManager?.role?.collectAsStateWithLifecycle(initialValue = RoomRole.NONE)
-    val isListenTogetherGuest = listenTogetherRoleState?.value == RoomRole.GUEST
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
+        if (onCollapse != null) {
+            IconButton(
+                onClick = onCollapse,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.expand_more),
+                    contentDescription = stringResource(R.string.collapse_player),
+                    tint = textColor,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.size(44.dp))
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 48.dp)
+                .weight(1f)
+                .padding(horizontal = 4.dp),
         ) {
-            // Listen Together indicator
-            if (listenTogetherRoleState?.value != RoomRole.NONE) {
-                Text(
-                    text = if (listenTogetherRoleState?.value == RoomRole.HOST) "Hosting Listen Together" else "Listening Together",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = textColor
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.now_playing),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = textColor
-                )
-            }
-            val playingFrom = queueTitle ?: albumTitle
-            if (!playingFrom.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = playingFrom,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = textColor.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee()
-                )
+            Text(
+                text = stringResource(R.string.now_playing),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = textColor,
+                maxLines = 1,
+            )
+            val subtitle = queueTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = accentColor,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee(),
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+        ) {
+            CastButton(
+                tintColor = textColor,
+                modifier = Modifier.size(38.dp),
+            )
+            if (onMoreClick != null) {
+                IconButton(
+                    onClick = onMoreClick,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.more_vert),
+                        contentDescription = stringResource(R.string.more_options),
+                        tint = textColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
@@ -498,7 +534,8 @@ private fun ThumbnailItem(
     playerConnection: com.gungun.music.playback.PlayerConnection,
     context: android.content.Context,
     isLandscape: Boolean = false,
-    isListenTogetherGuest: Boolean = false,
+    accentColor: Color = Color(0xFF9B6BFF),
+    accentSecondaryColor: Color = Color(0xFFF23A60),
     currentMediaId: String? = null,
     currentMediaThumbnail: String? = null,
     modifier: Modifier = Modifier,
@@ -526,8 +563,6 @@ private fun ThumbnailItem(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { offset ->
-                        if (isListenTogetherGuest) return@detectTapGestures
-
                         val currentPosition = playerConnection.player.currentPosition
                         val duration = playerConnection.player.duration
 
@@ -556,10 +591,28 @@ private fun ThumbnailItem(
             },
         contentAlignment = Alignment.Center
     ) {
+        val shape = RoundedCornerShape(dimensions.cornerRadius)
         Box(
             modifier = Modifier
                 .size(dimensions.thumbnailSize)
-                .clip(RoundedCornerShape(dimensions.cornerRadius))
+                .shadow(
+                    elevation = 20.dp,
+                    shape = shape,
+                    ambientColor = accentColor.copy(alpha = 0.45f),
+                    spotColor = accentColor.copy(alpha = 0.45f),
+                )
+                .clip(shape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            accentColor.copy(alpha = 0.6f),
+                            Color.White.copy(alpha = 0.16f),
+                            accentSecondaryColor.copy(alpha = 0.48f),
+                        ),
+                    ),
+                    shape = shape,
+                ),
         ) {
             if (hidePlayerThumbnail) {
                 HiddenThumbnailPlaceholder(textBackgroundColor = textBackgroundColor)
@@ -572,17 +625,9 @@ private fun ThumbnailItem(
 
                 ThumbnailImage(
                     artworkUri = artworkUriToUse,
-                    cropArtwork = cropAlbumArt
+                    cropArtwork = true,
                 )
             }
-            
-            // Cast button at top-right corner of thumbnail
-            CastButton(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
-                tintColor = textBackgroundColor
-            )
         }
     }
 }
@@ -602,10 +647,10 @@ private fun HiddenThumbnailPlaceholder(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(R.drawable.small_icon),
+            painter = painterResource(R.drawable.ic_gungun_mark),
             contentDescription = stringResource(R.string.hide_player_thumbnail),
-            tint = textBackgroundColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(120.dp)
+            tint = textBackgroundColor.copy(alpha = 0.78f),
+            modifier = Modifier.size(112.dp),
         )
     }
 }

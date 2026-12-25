@@ -1,29 +1,18 @@
----v2026.11.3
-# Gungun Music v2026.11.3 — Brand Identity, Homepage Redesign & Audit Release
+---v2026.11.4
+# Gungun Music v2026.11.4 — Streamlined Release
 
-## Highlights
-- **New Gungun Resonance Brand Identity**: Original minimalist geometric open-"G" soundwave mark on an Aurora Rose-Crimson gradient (`#F23A60` → `#9F1239` → `#26092C`) across all adaptive/round/static launcher icons, monochrome themed icon, Android TV banner, vector splash screen (with dark-mode cold-start splash fix), Compose wordmark (`GungunWordmark`), and web favicon.
-- **Redesigned Homepage (Real Data)**: Personalized time-of-day greeting hero, scrollable Quick Access hub (Charts, New Releases, Moods & Genres, Identify, History, Listen Together, Music Languages), always-visible mood filter chips with an "All" reset chip, restored Speed Dial 3×3 grid, real Room-backed Recently Played shelf, New Releases shelf, and honest offline/error retry banner.
-- **Upgraded Explore, Library & Detail Screens**: Gradient/accented Mood & Genres category cards, Play All buttons on Charts, honest empty/error/retry states across New Releases, Charts, History, Account (including Podcasts tab), Library, Artist, and Album screens.
-- **Playback, Updater & Engineering Fixes**:
-  - Fixed `Updater.checkForUpdate()` comparing GitHub release titles instead of `tagName`, added universal APK fallback, and fixed `UpdaterTest`.
-  - Wired About screen update toggles to real DataStore preferences (`CheckForUpdatesKey`, `UpdateNotificationsEnabledKey`), removed fake initial green status & timestamp, and localized all About & Settings strings.
-  - Fixed `MainActivity` `LastSeenVersionKey` race condition that prevented changelog display on upgrades.
-  - Fixed `ArtistScreen` and `AlbumScreen` filtered-song queue start-index mismatches.
-  - Fixed `Player` slider range safety for `C.TIME_UNSET`/non-positive durations, disabled `SquigglySlider`/`WavySlider` for Listen Together guests, moved `SLIM` slider state sync out of composition, preserved standard `REPEAT_MODE_ONE`, and replaced `small_icon` placeholder with vector `ic_gungun_mark`.
-  - Restored TalkBack/keyboard click accessibility in `AppNavigation` (removed 15-second hold hack), added `contentDescription` + `Role.Button` support to `ResizableIconButton`, and added missing accessibility labels across navigation, home, search, history, artist, album, and player.
-  - Guarded `Timber.DebugTree()` behind `BuildConfig.DEBUG` and fixed `zh-TW` locale check in `App.kt`.
-  - Fixed `ContentSettings` proxy dialog mutating proxy type even when tapping Cancel, and aligned `GridItemsSizeKey` default to `BIG`.
-- **Gapless Track Skipping & Uninterrupted Background Playback**:
-  - Added `StreamSingleFlight` request deduplication so concurrent extraction requests share a single in-flight call — and cancelling a background prefetch never aborts an active skip.
-  - Added cancellable **adjacent-track prefetcher** (`MusicService.scheduleAdjacentPrefetch`) that resolves and caches stream URLs + loudness metadata for the next track, previous track, and track-after-next ahead of time.
-  - Fixed `playQueue()` race condition by cancelling prior in-flight queue loads and guarding state updates with a monotonic generation counter so rapid switching only plays the latest selection.
-  - Fixed `startCrossfade()` swapping immediately to a buffering `secondaryPlayer` — it now pre-buffers silently until `STATE_READY` (with timeout fallback), removes the leaking anonymous listener, and cancels cleanly on manual skip so old audio never overlaps the new track.
-  - Eliminated main-thread `runBlocking` DataStore reads on hot skip/playback paths (`EnableSongCacheKey`, `AutoSkipNextOnErrorKey`, `PersistentShuffleAcrossQueuesKey`, `RememberShuffleAndRepeatKey`, `ResumeOnBluetoothConnectKey`).
-  - Fixed `onPlaybackStateChanged(STATE_ENDED)` returning early when `sleepTimer` was null (previously dropping `REPEAT_MODE_ALL`, `REPEAT_MODE_ONE`, and autoplay).
-  - Preserved `playWhenReady` intent across transient audio-focus losses during buffering, tuned `DefaultLoadControl` (`500ms` playback start, `1500ms` rebuffer, `40s–60s` buffer), and guarded `PlayerConnection.updateCanSkipPreviousAndNext()` against transient timeline indices.
+## Removed Legacy Features
+- **Listen Together**: Completely removed the Listen Together subsystem (`listentogether/` client/manager/protocol/codec/clock/receiver, tests, `listentogether.proto`, `ListenTogetherScreen`, `ListenTogetherSettings`, `ListenTogetherDialog`, manifest intent filter & receiver, DI providers, preference keys, navigation routes, protobuf build plugin/dependencies, ProGuard rules, unused drawables, and strings).
+- **Quick Access Pill Row**: Removed the horizontal `QuickAccessPill` shortcut row (`Charts`, `New releases`, `Moods and Genres`, `Identify`, `History`, `Listen Together`, `Music Languages`) from the Home greeting hero.
+- **Account Popup Dialog**: Removed `AccountSettingsDialog`, `AccountSettings`, and `AccountSettingsViewModel`.
+- **Top Bar Account Icon**: Removed the account/person icon button from the Home top app bar and restored the consistent `Search` | `अA` | `Settings` top bar actions (also removed the long-hold account trigger on Home navigation items).
+- **Library Filter Chip Row & Legacy Tab Screens**: Removed the `Playlists` / `Songs` / `Albums` / `Artists` / `Podcasts` chip row, the 5 legacy tab screens (`LibraryPlaylistsScreen`, `LibrarySongsScreen`, `LibraryAlbumsScreen`, `LibraryArtistsScreen`, `LibraryPodcastsScreen`), `LibraryFilter`, unused library tab ViewModels & preference keys, and the `Default library chips` setting — Library now renders directly as the unified `LibraryMixScreen`.
 
-**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.11.2...v2026.11.3
+## Preserved & Improved
+- **Redesigned Player UI & Streamlined Player Menu**: Ambient blurred artwork backdrop with dynamic palette accent glow, collapse/source/Cast/More header, rounded `ContentScale.Crop` hero artwork (no letterbox bars) with glowing border, smooth center-mirrored waveform visualizer, single Favorite button, real Album/codec metadata pills, sleek thin gradient progress slider, glowing Play/Pause button, translucent 4-action bottom dock (`Lyrics`, `Queue`, `Download`, `More`), slim volume slider, and streamlined `PlayerMenu` (sleep timer moved cleanly in; redundant System EQ, Pin to speed dial, and duplicate Download section removed).
+- Full **Gungun Resonance** brand identity, redesigned Home/Explore/Library UI, and all **gapless track skipping & uninterrupted background playback** fixes (`StreamSingleFlight`, adjacent-track stream prefetch, `playQueue()` generation guards, pre-buffered crossfade, cached hot-path preferences, `STATE_ENDED` fix, audio-focus intent fix, `DefaultLoadControl` tuning).
+
+**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.11.2...v2026.11.4
 
 ---v2026.11.0
 # KMP status update

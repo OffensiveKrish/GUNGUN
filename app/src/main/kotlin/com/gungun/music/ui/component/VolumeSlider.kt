@@ -40,14 +40,14 @@ import com.gungun.music.R
  * Material 3 Expressive Volume Slider dimensions (Size M)
  */
 private object VolumeSliderDefaults {
-    val TrackHeight: Dp = 40.dp
-    val HandleHeight: Dp = 52.dp
+    val TrackHeight: Dp = 28.dp
+    val HandleHeight: Dp = 36.dp
     val HandleWidth: Dp = 4.dp
-    val TrackCornerRadius: Dp = 12.dp
-    val InsetIconSize: Dp = 24.dp
+    val TrackCornerRadius: Dp = 14.dp
+    val InsetIconSize: Dp = 18.dp
     val IconPadding: Dp = 10.dp
     val ThumbTrackGapSize: Dp = 6.dp
-    val StopIndicatorRadius: Dp = 4.dp
+    val StopIndicatorRadius: Dp = 3.dp
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

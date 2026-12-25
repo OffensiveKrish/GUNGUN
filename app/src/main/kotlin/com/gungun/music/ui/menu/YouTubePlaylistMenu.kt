@@ -62,7 +62,6 @@ import com.gungun.innertube.utils.completed
 import com.gungun.music.LocalDatabase
 import com.gungun.music.LocalArtistNameAliases
 import com.gungun.music.LocalDownloadUtil
-import com.gungun.music.LocalListenTogetherManager
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.ListThumbnailSize
@@ -111,8 +110,6 @@ fun YouTubePlaylistMenu(
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsStateWithLifecycle(initialValue = null)
     val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsStateWithLifecycle(initialValue = false)
     val artistNameAliases = LocalArtistNameAliases.current
@@ -408,64 +405,62 @@ fun YouTubePlaylistMenu(
             NewActionGrid(
                 actions =
                     buildList {
-                        if (!isGuest) {
-                            playlist.playEndpoint?.let { playEndpoint ->
-                                add(
-                                    NewAction(
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.play),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(28.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        },
-                                        text = stringResource(R.string.play),
-                                        onClick = {
-                                            playerConnection.playQueue(YouTubeQueue(playEndpoint))
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                            }
-                            playlist.shuffleEndpoint?.let { shuffleEndpoint ->
-                                add(
-                                    NewAction(
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.shuffle),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(28.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        },
-                                        text = stringResource(R.string.shuffle),
-                                        onClick = {
-                                            playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                            }
-                            playlist.radioEndpoint?.let { radioEndpoint ->
-                                add(
-                                    NewAction(
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.radio),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(28.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        },
-                                        text = stringResource(R.string.start_radio),
-                                        onClick = {
-                                            playerConnection.playQueue(YouTubeQueue(radioEndpoint))
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                            }
+                        playlist.playEndpoint?.let { playEndpoint ->
+                            add(
+                                NewAction(
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.play),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    text = stringResource(R.string.play),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(playEndpoint))
+                                        onDismiss()
+                                    },
+                                ),
+                            )
+                        }
+                        playlist.shuffleEndpoint?.let { shuffleEndpoint ->
+                            add(
+                                NewAction(
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.shuffle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    text = stringResource(R.string.shuffle),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
+                                        onDismiss()
+                                    },
+                                ),
+                            )
+                        }
+                        playlist.radioEndpoint?.let { radioEndpoint ->
+                            add(
+                                NewAction(
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.radio),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    text = stringResource(R.string.start_radio),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(radioEndpoint))
+                                        onDismiss()
+                                    },
+                                ),
+                            )
                         }
                     },
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
@@ -475,77 +470,69 @@ fun YouTubePlaylistMenu(
         item {
             Material3MenuGroup(
                 items =
-                    listOfNotNull(
-                        if (!isGuest) {
-                            Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.play_next)) },
-                                description = { Text(text = stringResource(R.string.play_next_desc)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.playlist_play),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    coroutineScope.launch {
-                                        songs
-                                            .ifEmpty {
-                                                withContext(Dispatchers.IO) {
-                                                    YouTube
-                                                        .playlist(playlist.id)
-                                                        .completed()
-                                                        .getOrNull()
-                                                        ?.songs
-                                                        .orEmpty()
-                                                }
-                                            }.let { songs ->
-                                                playerConnection.playNext(
-                                                    songs.map {
-                                                        it
-                                                            .copy(thumbnail = it.thumbnail.resize(544, 544))
-                                                            .toMediaItem()
-                                                    },
-                                                )
+                    listOf(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.play_next)) },
+                            description = { Text(text = stringResource(R.string.play_next_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.playlist_play),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                coroutineScope.launch {
+                                    songs
+                                        .ifEmpty {
+                                            withContext(Dispatchers.IO) {
+                                                YouTube
+                                                    .playlist(playlist.id)
+                                                    .completed()
+                                                    .getOrNull()
+                                                    ?.songs
+                                                    .orEmpty()
                                             }
-                                    }
-                                    onDismiss()
-                                },
-                            )
-                        } else {
-                            null
-                        },
-                        if (!isGuest) {
-                            Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.add_to_queue)) },
-                                description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.queue_music),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    coroutineScope.launch {
-                                        songs
-                                            .ifEmpty {
-                                                withContext(Dispatchers.IO) {
-                                                    YouTube
-                                                        .playlist(playlist.id)
-                                                        .completed()
-                                                        .getOrNull()
-                                                        ?.songs
-                                                        .orEmpty()
-                                                }
-                                            }.let { songs ->
-                                                playerConnection.addToQueue(songs.map { it.toMediaItem() })
+                                        }.let { songs ->
+                                            playerConnection.playNext(
+                                                songs.map {
+                                                    it
+                                                        .copy(thumbnail = it.thumbnail.resize(544, 544))
+                                                        .toMediaItem()
+                                                },
+                                            )
+                                        }
+                                }
+                                onDismiss()
+                            },
+                        ),
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.add_to_queue)) },
+                            description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.queue_music),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                coroutineScope.launch {
+                                    songs
+                                        .ifEmpty {
+                                            withContext(Dispatchers.IO) {
+                                                YouTube
+                                                    .playlist(playlist.id)
+                                                    .completed()
+                                                    .getOrNull()
+                                                    ?.songs
+                                                    .orEmpty()
                                             }
-                                    }
-                                    onDismiss()
-                                },
-                            )
-                        } else {
-                            null
-                        },
+                                        }.let { songs ->
+                                            playerConnection.addToQueue(songs.map { it.toMediaItem() })
+                                        }
+                                }
+                                onDismiss()
+                            },
+                        ),
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_playlist)) },
                             description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },

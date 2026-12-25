@@ -30,7 +30,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gungun.music.LocalDatabase
-import com.gungun.music.LocalListenTogetherManager
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.ArtistSongSortType
@@ -58,8 +57,6 @@ fun ArtistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
     val artistState = database.artist(originalArtist.id).collectAsStateWithLifecycle(initialValue = originalArtist)
     val artist = artistState.value ?: originalArtist
     val isPinned by database.speedDialDao.isPinned(artist.id).collectAsStateWithLifecycle(initialValue = false)
@@ -88,8 +85,7 @@ fun ArtistMenu(
         item {
             NewActionGrid(
                 actions = buildList {
-                    if (!isGuest) {
-                        if (artist.songCount > 0) {
+                    if (artist.songCount > 0) {
                             add(
                                 NewAction(
                                     icon = {
@@ -152,7 +148,6 @@ fun ArtistMenu(
                                     }
                                 )
                             )
-                        }
                     }
 
                     add(
@@ -216,7 +211,7 @@ fun ArtistMenu(
                     }
                 },
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
-                columns = if (isGuest) 1 else 3
+                columns = 3
             )
         }
 

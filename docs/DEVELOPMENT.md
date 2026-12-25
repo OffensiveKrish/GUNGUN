@@ -31,7 +31,7 @@ Welcome to the Gungun Music developer documentation. This document establishes e
 - **Default English Strings**:
   All new user-facing strings must be defined in `app/src/main/res/values/gungun_strings.xml`.
 - **String Keys**:
-  Follow standard snake_case naming conventions: `home_trending_title`, `player_queue_empty`, `action_listen_together`.
+  Follow standard snake_case naming conventions: `home_trending_title`, `player_queue_empty`, `action_download`.
 - **Regional Languages**:
   Translations are organized under `app/src/main/res/values-<lang>/gungun_strings.xml`.
 

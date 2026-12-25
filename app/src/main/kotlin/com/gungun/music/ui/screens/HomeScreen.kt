@@ -119,7 +119,6 @@ import com.gungun.innertube.utils.completed
 import com.gungun.innertube.utils.parseCookieString
 import com.gungun.music.LocalDatabase
 import com.gungun.music.LocalArtistNameAliases
-import com.gungun.music.LocalListenTogetherManager
 import com.gungun.music.LocalPlayerAwareWindowInsets
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
@@ -240,8 +239,6 @@ fun CommunityPlaylistCard(
 ) {
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
     val scope = rememberCoroutineScope()
     val isDark = LocalIsDarkTheme.current
     val artistNameAliases = LocalArtistNameAliases.current
@@ -425,10 +422,8 @@ fun CommunityPlaylistCard(
             ) {
                 IconButton(
                     onClick = {
-                        if (!isListenTogetherGuest) {
-                            item.playlist.playEndpoint?.let {
-                                playerConnection?.playQueue(YouTubeQueue(it))
-                            }
+                        item.playlist.playEndpoint?.let {
+                            playerConnection?.playQueue(YouTubeQueue(it))
                         }
                     },
                     modifier =
@@ -446,10 +441,8 @@ fun CommunityPlaylistCard(
 
                 IconButton(
                     onClick = {
-                        if (!isListenTogetherGuest) {
-                            item.playlist.radioEndpoint?.let {
-                                playerConnection?.playQueue(YouTubeQueue(it))
-                            }
+                        item.playlist.radioEndpoint?.let {
+                            playerConnection?.playQueue(YouTubeQueue(it))
                         }
                     },
                     modifier =
@@ -682,8 +675,6 @@ fun HomeScreen(
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptic = LocalHapticFeedback.current
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -709,7 +700,6 @@ fun HomeScreen(
     val isChipLoading by viewModel.isChipLoading.collectAsStateWithLifecycle()
     val homeLoadFailed by viewModel.homeLoadFailed.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
-    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     // Official podcast API data
     val savedPodcastShows by viewModel.savedPodcastShows.collectAsStateWithLifecycle()
@@ -853,21 +843,19 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .combinedClickable(
                                 onClick = {
-                                    if (!isListenTogetherGuest) {
-                                        if (it.id == mediaMetadata?.id) {
-                                            playerConnection.togglePlayPause()
-                                        } else {
-                                            playerConnection.playQueue(
-                                                if (autoRadioQueue) {
-                                                    YouTubeQueue.radio(it.toMediaMetadata())
-                                                } else {
-                                                    ListQueue(
-                                                        title = it.title,
-                                                        items = listOf(it.toMediaItem())
-                                                    )
-                                                }
-                                            )
-                                        }
+                                    if (it.id == mediaMetadata?.id) {
+                                        playerConnection.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            if (autoRadioQueue) {
+                                                YouTubeQueue.radio(it.toMediaMetadata())
+                                            } else {
+                                                ListQueue(
+                                                    title = it.title,
+                                                    items = listOf(it.toMediaItem())
+                                                )
+                                            }
+                                        )
                                     }
                                 },
                                 onLongClick = {
@@ -956,23 +944,21 @@ fun HomeScreen(
                         onClick = {
                             when (item) {
                                 is SongItem -> {
-                                    if (!isListenTogetherGuest) {
-                                        playerConnection.playQueue(
-                                            if (autoRadioQueue) {
-                                                YouTubeQueue(
-                                                    item.endpoint ?: WatchEndpoint(
-                                                        videoId = item.id,
-                                                    ),
-                                                    item.toMediaMetadata(),
-                                                )
-                                            } else {
-                                                ListQueue(
-                                                    title = item.title,
-                                                    items = listOf(item.toMediaItem())
-                                                )
-                                            }
-                                        )
-                                    }
+                                    playerConnection.playQueue(
+                                        if (autoRadioQueue) {
+                                            YouTubeQueue(
+                                                item.endpoint ?: WatchEndpoint(
+                                                    videoId = item.id,
+                                                ),
+                                                item.toMediaMetadata(),
+                                            )
+                                        } else {
+                                            ListQueue(
+                                                title = item.title,
+                                                items = listOf(item.toMediaItem())
+                                            )
+                                        }
+                                    )
                                 }
 
                                 is AlbumItem -> {
@@ -992,14 +978,12 @@ fun HomeScreen(
                                 }
 
                                 is EpisodeItem -> {
-                                    if (!isListenTogetherGuest) {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = item.title,
-                                                items = listOf(item.toMediaMetadata().toMediaItem()),
-                                            ),
-                                        )
-                                    }
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = item.title,
+                                            items = listOf(item.toMediaMetadata().toMediaItem()),
+                                        ),
+                                    )
                                 }
                             }
                         },
@@ -1272,57 +1256,6 @@ fun HomeScreen(
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            QuickAccessPill(
-                                label = stringResource(R.string.charts),
-                                iconRes = R.drawable.trending_up,
-                                onClick = { navController.navigate("charts_screen") },
-                            )
-                            QuickAccessPill(
-                                label = stringResource(R.string.new_releases),
-                                iconRes = R.drawable.album,
-                                onClick = { navController.navigate("new_release") },
-                            )
-                            QuickAccessPill(
-                                label = stringResource(R.string.mood_and_genres),
-                                iconRes = R.drawable.discover_tune,
-                                onClick = { navController.navigate("mood_and_genres") },
-                            )
-                            QuickAccessPill(
-                                label = stringResource(R.string.identify_song),
-                                iconRes = R.drawable.mic,
-                                onClick = { navController.navigate("recognition") },
-                            )
-                            QuickAccessPill(
-                                label = stringResource(R.string.history),
-                                iconRes = R.drawable.history,
-                                onClick = { navController.navigate("history") },
-                            )
-                            QuickAccessPill(
-                                label = stringResource(R.string.listen_together),
-                                iconRes = R.drawable.group,
-                                onClick = { navController.navigate("listen_together_from_topbar") },
-                            )
-                            val langLabel = if (selectedMusicLanguages.isNotEmpty()) {
-                                selectedMusicLanguages.take(2).joinToString(" · ") { it.uppercase() } +
-                                    if (selectedMusicLanguages.size > 2) " +${selectedMusicLanguages.size - 2}" else ""
-                            } else {
-                                stringResource(R.string.music_languages)
-                            }
-                            QuickAccessPill(
-                                label = langLabel,
-                                iconRes = R.drawable.language,
-                                onClick = { showLanguageDialog = true },
-                            )
                         }
                     }
                 }
@@ -1720,7 +1653,7 @@ fun HomeScreen(
                                                                         onClick = {
                                                                             if (isRandomizing) {
                                                                                 randomizeJob?.cancel()
-                                                                            } else if (!isListenTogetherGuest) {
+                                                                            } else {
                                                                                 randomizeJob =
                                                                                     scope.launch {
                                                                                         val randomItem = viewModel.getRandomItem()
@@ -1816,24 +1749,22 @@ fun HomeScreen(
                                                                                     onClick = {
                                                                                         when (item) {
                                                                                             is SongItem -> {
-                                                                                                if (!isListenTogetherGuest) {
-                                                                                                    playerConnection.playQueue(
-                                                                                                        if (autoRadioQueue) {
-                                                                                                            YouTubeQueue(
-                                                                                                                item.endpoint
-                                                                                                                    ?: WatchEndpoint(
-                                                                                                                        videoId = item.id,
-                                                                                                                    ),
-                                                                                                                item.toMediaMetadata(),
-                                                                                                            )
-                                                                                                        } else {
-                                                                                                            ListQueue(
-                                                                                                                title = item.title,
-                                                                                                                items = listOf(item.toMediaItem())
-                                                                                                            )
-                                                                                                        }
-                                                                                                    )
-                                                                                                }
+                                                                                                playerConnection.playQueue(
+                                                                                                    if (autoRadioQueue) {
+                                                                                                        YouTubeQueue(
+                                                                                                            item.endpoint
+                                                                                                                ?: WatchEndpoint(
+                                                                                                                    videoId = item.id,
+                                                                                                                ),
+                                                                                                            item.toMediaMetadata(),
+                                                                                                        )
+                                                                                                    } else {
+                                                                                                        ListQueue(
+                                                                                                            title = item.title,
+                                                                                                            items = listOf(item.toMediaItem())
+                                                                                                        )
+                                                                                                    }
+                                                                                                )
                                                                                             }
 
                                                                                             is AlbumItem -> {
@@ -1869,19 +1800,17 @@ fun HomeScreen(
                                                                                             }
 
                                                                                             is EpisodeItem -> {
-                                                                                                if (!isListenTogetherGuest) {
-                                                                                                    playerConnection.playQueue(
-                                                                                                        ListQueue(
-                                                                                                            title = item.title,
-                                                                                                            items =
-                                                                                                                listOf(
-                                                                                                                    item
-                                                                                                                        .toMediaMetadata()
-                                                                                                                        .toMediaItem(),
-                                                                                                                ),
-                                                                                                        ),
-                                                                                                    )
-                                                                                                }
+                                                                                                playerConnection.playQueue(
+                                                                                                    ListQueue(
+                                                                                                        title = item.title,
+                                                                                                        items =
+                                                                                                            listOf(
+                                                                                                                item
+                                                                                                                    .toMediaMetadata()
+                                                                                                                    .toMediaItem(),
+                                                                                                            ),
+                                                                                                    ),
+                                                                                                )
                                                                                             }
                                                                                         }
                                                                                     },
@@ -1988,19 +1917,14 @@ fun HomeScreen(
                                     NavigationTitle(
                                         title = recentTitle,
                                         onClick = { navController.navigate("history") },
-                                        onPlayAllClick =
-                                            if (!isListenTogetherGuest) {
-                                                {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = recentTitle,
-                                                            items = recentSongs.map { it.toMediaItem() },
-                                                        ),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
+                                        onPlayAllClick = {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = recentTitle,
+                                                    items = recentSongs.map { it.toMediaItem() },
+                                                ),
+                                            )
+                                        },
                                     )
                                 }
 
@@ -2057,19 +1981,14 @@ fun HomeScreen(
                                     val quickPicksTitle = stringResource(R.string.quick_picks)
                                     NavigationTitle(
                                         title = quickPicksTitle,
-                                        onPlayAllClick =
-                                            if (!isListenTogetherGuest) {
-                                                {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = quickPicksTitle,
-                                                            items = quickPicks.distinctBy { it.id }.map { it.toMediaItem() },
-                                                        ),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
+                                        onPlayAllClick = {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = quickPicksTitle,
+                                                    items = quickPicks.distinctBy { it.id }.map { it.toMediaItem() },
+                                                ),
+                                            )
+                                        },
                                     )
                                 }
 
@@ -2125,23 +2044,21 @@ fun HomeScreen(
                                                         .width(horizontalLazyGridItemWidth)
                                                         .combinedClickable(
                                                             onClick = {
-                                                                if (!isListenTogetherGuest) {
-                                                                    if (currentSong.id == mediaMetadata?.id) {
-                                                                        playerConnection.togglePlayPause()
-                                                                    } else {
-                                                                        playerConnection.playQueue(
-                                                                            if (autoRadioQueue) {
-                                                                                YouTubeQueue.radio(
-                                                                                    currentSong.toMediaMetadata(),
-                                                                                )
-                                                                            } else {
-                                                                                ListQueue(
-                                                                                    title = currentSong.title,
-                                                                                    items = listOf(currentSong.toMediaItem())
-                                                                                )
-                                                                            }
-                                                                        )
-                                                                    }
+                                                                if (currentSong.id == mediaMetadata?.id) {
+                                                                    playerConnection.togglePlayPause()
+                                                                } else {
+                                                                    playerConnection.playQueue(
+                                                                        if (autoRadioQueue) {
+                                                                            YouTubeQueue.radio(
+                                                                                currentSong.toMediaMetadata(),
+                                                                            )
+                                                                        } else {
+                                                                            ListQueue(
+                                                                                title = currentSong.title,
+                                                                                items = listOf(currentSong.toMediaItem())
+                                                                            )
+                                                                        }
+                                                                    )
                                                                 }
                                                             },
                                                             onLongClick = {
@@ -2181,14 +2098,12 @@ fun HomeScreen(
                                                     navController.navigate("online_playlist/${item.playlist.id.removePrefix("VL")}")
                                                 },
                                                 onSongClick = { song ->
-                                                    if (!isListenTogetherGuest) {
-                                                        playerConnection.playQueue(
-                                                            YouTubeQueue(
-                                                                song.endpoint ?: WatchEndpoint(videoId = song.id),
-                                                                song.toMediaMetadata(),
-                                                            ),
-                                                        )
-                                                    }
+                                                    playerConnection.playQueue(
+                                                        YouTubeQueue(
+                                                            song.endpoint ?: WatchEndpoint(videoId = song.id),
+                                                            song.toMediaMetadata(),
+                                                        ),
+                                                    )
                                                 },
                                             )
                                         }
@@ -2244,24 +2159,22 @@ fun HomeScreen(
                                             DailyDiscoverCard(
                                                 dailyDiscover = item,
                                                 onClick = {
-                                                    if (!isListenTogetherGuest) {
-                                                        val song = item.recommendation as? SongItem
-                                                        val mediaMetadata = song?.toMediaMetadata()
-                                                        if (mediaMetadata != null) {
-                                                            playerConnection.playQueue(
-                                                                if (autoRadioQueue) {
-                                                                    YouTubeQueue(
-                                                                        song.endpoint ?: WatchEndpoint(videoId = song.id),
-                                                                        mediaMetadata,
-                                                                    )
-                                                                } else {
-                                                                    ListQueue(
-                                                                        title = song.title,
-                                                                        items = listOf(song.toMediaItem())
-                                                                    )
-                                                                }
-                                                            )
-                                                        }
+                                                    val song = item.recommendation as? SongItem
+                                                    val mediaMetadata = song?.toMediaMetadata()
+                                                    if (mediaMetadata != null) {
+                                                        playerConnection.playQueue(
+                                                            if (autoRadioQueue) {
+                                                                YouTubeQueue(
+                                                                    song.endpoint ?: WatchEndpoint(videoId = song.id),
+                                                                    mediaMetadata,
+                                                                )
+                                                            } else {
+                                                                ListQueue(
+                                                                    title = song.title,
+                                                                    items = listOf(song.toMediaItem())
+                                                                )
+                                                            }
+                                                        )
                                                     }
                                                 },
                                                 modifier = Modifier.maskClip(MaterialTheme.shapes.extraLarge),
@@ -2376,19 +2289,14 @@ fun HomeScreen(
                                     val forgottenFavoritesTitle = stringResource(R.string.forgotten_favorites)
                                     NavigationTitle(
                                         title = forgottenFavoritesTitle,
-                                        onPlayAllClick =
-                                            if (!isListenTogetherGuest) {
-                                                {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = forgottenFavoritesTitle,
-                                                            items = forgottenFavorites.distinctBy { it.id }.map { it.toMediaItem() },
-                                                        ),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
+                                        onPlayAllClick = {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = forgottenFavoritesTitle,
+                                                    items = forgottenFavorites.distinctBy { it.id }.map { it.toMediaItem() },
+                                                ),
+                                            )
+                                        },
                                     )
                                 }
 
@@ -2449,23 +2357,21 @@ fun HomeScreen(
                                                         .width(horizontalLazyGridItemWidth)
                                                         .combinedClickable(
                                                             onClick = {
-                                                                if (!isListenTogetherGuest) {
-                                                                    if (currentSong.id == mediaMetadata?.id) {
-                                                                        playerConnection.togglePlayPause()
-                                                                    } else {
-                                                                        playerConnection.playQueue(
-                                                                            if (autoRadioQueue) {
-                                                                                YouTubeQueue.radio(
-                                                                                    currentSong.toMediaMetadata(),
-                                                                                )
-                                                                            } else {
-                                                                                ListQueue(
-                                                                                    title = currentSong.title,
-                                                                                    items = listOf(currentSong.toMediaItem())
-                                                                                )
-                                                                            }
-                                                                        )
-                                                                    }
+                                                                if (currentSong.id == mediaMetadata?.id) {
+                                                                    playerConnection.togglePlayPause()
+                                                                } else {
+                                                                    playerConnection.playQueue(
+                                                                        if (autoRadioQueue) {
+                                                                            YouTubeQueue.radio(
+                                                                                currentSong.toMediaMetadata(),
+                                                                            )
+                                                                        } else {
+                                                                            ListQueue(
+                                                                                title = currentSong.title,
+                                                                                items = listOf(currentSong.toMediaItem())
+                                                                            )
+                                                                        }
+                                                                    )
                                                                 }
                                                             },
                                                             onLongClick = {
@@ -2562,7 +2468,7 @@ fun HomeScreen(
                                         title = sectionData.title,
                                         label = sectionData.label,
                                         onPlayAllClick = {
-                                            if (sectionSongs.isNotEmpty() && !isListenTogetherGuest) {
+                                            if (sectionSongs.isNotEmpty()) {
                                                 playerConnection.playQueue(
                                                     ListQueue(
                                                         title = sectionData.title,
@@ -2595,22 +2501,20 @@ fun HomeScreen(
                                                     modifier =
                                                         Modifier.combinedClickable(
                                                             onClick = {
-                                                                if (!isListenTogetherGuest) {
-                                                                    if (item.id == mediaMetadata?.id) {
-                                                                        playerConnection.togglePlayPause()
-                                                                    } else {
-                                                                        val startIndex =
-                                                                            sectionSongs
-                                                                                .indexOfFirst { it.id == item.id }
-                                                                                .coerceAtLeast(0)
-                                                                        playerConnection.playQueue(
-                                                                            ListQueue(
-                                                                                title = sectionData.title,
-                                                                                items = sectionSongs.map { it.toMediaItem() },
-                                                                                startIndex = startIndex,
-                                                                            ),
-                                                                        )
-                                                                    }
+                                                                if (item.id == mediaMetadata?.id) {
+                                                                    playerConnection.togglePlayPause()
+                                                                } else {
+                                                                    val startIndex =
+                                                                        sectionSongs
+                                                                            .indexOfFirst { it.id == item.id }
+                                                                            .coerceAtLeast(0)
+                                                                    playerConnection.playQueue(
+                                                                        ListQueue(
+                                                                            title = sectionData.title,
+                                                                            items = sectionSongs.map { it.toMediaItem() },
+                                                                            startIndex = startIndex,
+                                                                        ),
+                                                                    )
                                                                 }
                                                             },
                                                             onLongClick = {
@@ -2701,7 +2605,7 @@ fun HomeScreen(
                                                 }
                                             },
                                         onPlayAllClick =
-                                            if (hasPlayableSongs && !isListenTogetherGuest) {
+                                            if (hasPlayableSongs) {
                                                 {
                                                     playerConnection.playQueue(
                                                         ListQueue(
@@ -2762,35 +2666,33 @@ fun HomeScreen(
                                                             .width(horizontalLazyGridItemWidth)
                                                             .combinedClickable(
                                                                 onClick = {
-                                                                    if (!isListenTogetherGuest) {
-                                                                        if (song.id == mediaMetadata?.id) {
-                                                                            playerConnection.togglePlayPause()
-                                                                        } else {
-                                                                            val distinctSongs = sectionSongs.distinctBy { it.id }
-                                                                            val startIndex =
-                                                                                distinctSongs
-                                                                                    .indexOfFirst { it.id == song.id }
-                                                                                    .coerceAtLeast(0)
-                                                                            playerConnection.playQueue(
-                                                                                if (distinctSongs.size > 1) {
-                                                                                    ListQueue(
-                                                                                        title = sectionData.title,
-                                                                                        items = distinctSongs.map { it.toMediaItem() },
-                                                                                        startIndex = startIndex,
-                                                                                    )
-                                                                                } else if (autoRadioQueue) {
-                                                                                    YouTubeQueue(
-                                                                                        song.endpoint ?: WatchEndpoint(videoId = song.id),
-                                                                                        song.toMediaMetadata(),
-                                                                                    )
-                                                                                } else {
-                                                                                    ListQueue(
-                                                                                        title = song.title,
-                                                                                        items = listOf(song.toMediaItem()),
-                                                                                    )
-                                                                                },
-                                                                            )
-                                                                        }
+                                                                    if (song.id == mediaMetadata?.id) {
+                                                                        playerConnection.togglePlayPause()
+                                                                    } else {
+                                                                        val distinctSongs = sectionSongs.distinctBy { it.id }
+                                                                        val startIndex =
+                                                                            distinctSongs
+                                                                                .indexOfFirst { it.id == song.id }
+                                                                                .coerceAtLeast(0)
+                                                                        playerConnection.playQueue(
+                                                                            if (distinctSongs.size > 1) {
+                                                                                ListQueue(
+                                                                                    title = sectionData.title,
+                                                                                    items = distinctSongs.map { it.toMediaItem() },
+                                                                                    startIndex = startIndex,
+                                                                                )
+                                                                            } else if (autoRadioQueue) {
+                                                                                YouTubeQueue(
+                                                                                    song.endpoint ?: WatchEndpoint(videoId = song.id),
+                                                                                    song.toMediaMetadata(),
+                                                                                )
+                                                                            } else {
+                                                                                ListQueue(
+                                                                                    title = song.title,
+                                                                                    items = listOf(song.toMediaItem()),
+                                                                                )
+                                                                            },
+                                                                        )
                                                                     }
                                                                 },
                                                                 onLongClick = {
@@ -2927,121 +2829,73 @@ fun HomeScreen(
                 lazyListState = lazylistState,
                 icon = R.drawable.shuffle,
                 onClick = {
-                    if (!isListenTogetherGuest) {
-                        val local =
-                            when {
-                                allLocalItems.isNotEmpty() && allYtItems.isNotEmpty() -> Random.nextFloat() < 0.5
-                                allLocalItems.isNotEmpty() -> true
-                                else -> false
-                            }
-                        scope.launch(Dispatchers.Main) {
-                            if (local) {
-                                when (val luckyItem = allLocalItems.random()) {
-                                    is Song -> {
-                                        playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
-                                    }
-
-                                    is Album -> {
-                                        val albumWithSongs =
-                                            withContext(Dispatchers.IO) {
-                                                database.albumWithSongs(luckyItem.id).first()
-                                            }
-                                        albumWithSongs?.let {
-                                            playerConnection.playQueue(LocalAlbumRadio(it))
-                                        }
-                                    }
-
-                                    is Artist -> {}
-
-                                    is Playlist -> {}
+                    val local =
+                        when {
+                            allLocalItems.isNotEmpty() && allYtItems.isNotEmpty() -> Random.nextFloat() < 0.5
+                            allLocalItems.isNotEmpty() -> true
+                            else -> false
+                        }
+                    scope.launch(Dispatchers.Main) {
+                        if (local) {
+                            when (val luckyItem = allLocalItems.random()) {
+                                is Song -> {
+                                    playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
                                 }
-                            } else {
-                                when (val luckyItem = allYtItems.random()) {
-                                    is SongItem -> {
-                                        playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
-                                    }
 
-                                    is AlbumItem -> {
-                                        playerConnection.playQueue(YouTubeAlbumRadio(luckyItem.playlistId))
-                                    }
-
-                                    is ArtistItem -> {
-                                        luckyItem.radioEndpoint?.let {
-                                            playerConnection.playQueue(YouTubeQueue(it))
+                                is Album -> {
+                                    val albumWithSongs =
+                                        withContext(Dispatchers.IO) {
+                                            database.albumWithSongs(luckyItem.id).first()
                                         }
+                                    albumWithSongs?.let {
+                                        playerConnection.playQueue(LocalAlbumRadio(it))
                                     }
+                                }
 
-                                    is PlaylistItem -> {
-                                        luckyItem.playEndpoint?.let {
-                                            playerConnection.playQueue(YouTubeQueue(it))
-                                        }
-                                    }
+                                is Artist -> {}
 
-                                    is PodcastItem -> {
-                                        luckyItem.playEndpoint?.let {
-                                            playerConnection.playQueue(YouTubeQueue(it))
-                                        }
-                                    }
+                                is Playlist -> {}
+                            }
+                        } else {
+                            when (val luckyItem = allYtItems.random()) {
+                                is SongItem -> {
+                                    playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
+                                }
 
-                                    is EpisodeItem -> {
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = luckyItem.title,
-                                                items = listOf(luckyItem.toMediaMetadata().toMediaItem()),
-                                            ),
-                                        )
+                                is AlbumItem -> {
+                                    playerConnection.playQueue(YouTubeAlbumRadio(luckyItem.playlistId))
+                                }
+
+                                is ArtistItem -> {
+                                    luckyItem.radioEndpoint?.let {
+                                        playerConnection.playQueue(YouTubeQueue(it))
                                     }
+                                }
+
+                                is PlaylistItem -> {
+                                    luckyItem.playEndpoint?.let {
+                                        playerConnection.playQueue(YouTubeQueue(it))
+                                    }
+                                }
+
+                                is PodcastItem -> {
+                                    luckyItem.playEndpoint?.let {
+                                        playerConnection.playQueue(YouTubeQueue(it))
+                                    }
+                                }
+
+                                is EpisodeItem -> {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = luckyItem.title,
+                                            items = listOf(luckyItem.toMediaMetadata().toMediaItem()),
+                                        ),
+                                    )
                                 }
                             }
                         }
                     }
                 },
-            )
-        }
-    }
-
-    if (showLanguageDialog) {
-        MultiSelectLanguageDialog(
-            selectedLanguages = selectedMusicLanguages,
-            onDismiss = { showLanguageDialog = false },
-            onLanguagesSelected = { newLangs ->
-                showLanguageDialog = false
-                viewModel.updateSelectedMusicLanguages(newLangs)
-            },
-        )
-    }
-}
-
-@Composable
-private fun QuickAccessPill(
-    label: String,
-    iconRes: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = modifier.height(38.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(horizontal = 14.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = BrandAccentRose,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
             )
         }
     }

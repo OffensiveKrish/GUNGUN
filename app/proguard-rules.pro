@@ -171,10 +171,6 @@
 -keepclassmembers class io.ktor.** { *; }
 -dontwarn io.ktor.**
 
-## Listen Together Protobuf
--keep class com.gungun.music.listentogether.proto.** { *; }
--keepclassmembers class com.gungun.music.listentogether.proto.** { *; }
-
 ## Shazam Models
 -keep class com.gungun.shazamkit.models.** { *; }
 -keepclassmembers class com.gungun.shazamkit.models.** {

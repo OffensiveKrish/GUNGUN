@@ -157,8 +157,6 @@ import com.gungun.music.constants.EnableLandscapeScalingKey
 import com.gungun.music.constants.ExperimentalLyricsKey
 import com.gungun.music.constants.ForceBottomNavBarKey
 import com.gungun.music.constants.LastSeenVersionKey
-import com.gungun.music.constants.ListenTogetherInTopBarKey
-import com.gungun.music.constants.ListenTogetherUsernameKey
 import com.gungun.music.constants.LyricsProviderOrderKey
 import com.gungun.music.constants.MiniPlayerBottomSpacing
 import com.gungun.music.constants.MiniPlayerHeight
@@ -189,7 +187,6 @@ import com.gungun.music.playback.MusicService
 import com.gungun.music.playback.MusicService.MusicBinder
 import com.gungun.music.playback.PlayerConnection
 import com.gungun.music.playback.queues.YouTubeQueue
-import com.gungun.music.ui.component.AccountSettingsDialog
 import com.gungun.music.ui.component.AppNavigationBar
 import com.gungun.music.ui.component.AppNavigationRail
 import com.gungun.music.ui.component.BottomSheetMenu
@@ -270,9 +267,6 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var syncUtils: SyncUtils
 
-    @Inject
-    lateinit var listenTogetherManager: com.gungun.music.listentogether.ListenTogetherManager
-
     private lateinit var navController: NavHostController
     private var pendingIntent: Intent? = null
     private var latestVersionName by mutableStateOf(BuildConfig.BASE_VERSION_NAME)
@@ -295,13 +289,10 @@ class MainActivity : FragmentActivity() {
                 if (service is MusicBinder) {
                     playerConnection = PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                     playerConnectionSnapshot = playerConnection
-                    listenTogetherManager.setPlayerConnection(playerConnection)
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                // Disconnect Listen Together manager
-                listenTogetherManager.setPlayerConnection(null)
                 playerConnection?.dispose()
                 // DO NOT null out playerConnection here - keep it for when service reconnects
                 // DO NOT update playerConnectionSnapshot - this is the key to preventing recomposition
@@ -316,7 +307,6 @@ class MainActivity : FragmentActivity() {
             Timber.tag("MainActivity").w(e, "Service was not bound when attempting to unbind in $source")
         } finally {
             isServiceBound = false
-            listenTogetherManager.setPlayerConnection(null)
             playerConnection?.dispose()
             // DO NOT null out playerConnection here - keep it for reconnection
             // DO NOT update playerConnectionSnapshot - this prevents UI recomposition
@@ -363,18 +353,13 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onStop() {
-        // Keep the service binding, PlayerConnection and Listen Together wiring alive while
-        // the Activity is backgrounded. The MusicService is a foreground service and keeps
-        // running, so the host must keep reporting playback state to the LT server; detaching
-        // the player listener here used to break LT for any host that wasn't staring at the
-        // app the whole session. Full teardown happens in onDestroy() via safeUnbindService().
+        // Keep the service binding and PlayerConnection alive while the Activity is
+        // backgrounded so playback controls remain immediately responsive when returning.
+        // Full teardown happens in onDestroy() via safeUnbindService().
         super.onStop()
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
-            listenTogetherManager.disconnect()
-        }
         super.onDestroy()
         val stopServiceOnClear = dataStore.get(StopMusicOnTaskClearKey, false) && isFinishing
 
@@ -407,9 +392,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
-
-        // Initialize Listen Together manager
-        listenTogetherManager.initialize()
 
         val initialAppLang = dataStore[AppLanguageKey]
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -715,7 +697,6 @@ class MainActivity : FragmentActivity() {
                 }
 
                 val homeViewModel: HomeViewModel = hiltViewModel()
-                val accountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
 
@@ -748,7 +729,6 @@ class MainActivity : FragmentActivity() {
                         listOf(
                             Screens.Home.route,
                             Screens.Library.route,
-                            Screens.ListenTogether.route,
                             "settings",
                         )
                     }
@@ -984,12 +964,10 @@ class MainActivity : FragmentActivity() {
                             Screens.Home.route -> R.string.home
                             Screens.Search.route -> R.string.search
                             Screens.Library.route -> R.string.filter_library
-                            Screens.ListenTogether.route -> R.string.together
                             else -> null
                         }
                     }
 
-                var showAccountDialog by remember { mutableStateOf(false) }
                 var showMusicLanguagesDialog by remember { mutableStateOf(false) }
                 val (selectedMusicLanguages, onSelectedMusicLanguagesChange) = rememberPreference(
                     key = MusicLanguagesKey,
@@ -1015,7 +993,6 @@ class MainActivity : FragmentActivity() {
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
                     LocalSyncUtils provides syncUtils,
-                    LocalListenTogetherManager provides listenTogetherManager,
                     LocalChangelogState provides showChangelog,
                     LocalArtistNameAliases provides artistNameAliases,
                 ) {
@@ -1057,47 +1034,15 @@ class MainActivity : FragmentActivity() {
                                             }
                                         },
                                         actions = {
-                                            val currentRoute = navBackStackEntry?.destination?.route
-                                            if (currentRoute == Screens.Home.route) {
-                                                IconButton(
-                                                    onClick = { showAccountDialog = true },
-                                                ) {
-                                                    if (!accountImageUrl.isNullOrBlank()) {
-                                                        AsyncImage(
-                                                            model =
-                                                                ImageRequest
-                                                                    .Builder(this@MainActivity)
-                                                                    .data(accountImageUrl)
-                                                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                                                    .crossfade(true)
-                                                                    .build(),
-                                                            contentDescription = stringResource(R.string.account),
-                                                            contentScale = ContentScale.Crop,
-                                                            modifier =
-                                                                Modifier
-                                                                    .size(28.dp)
-                                                                    .clip(CircleShape),
-                                                        )
-                                                    } else {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.person),
-                                                            contentDescription = stringResource(R.string.account),
-                                                            tint = MaterialTheme.colorScheme.onSurface,
-                                                            modifier = Modifier.size(22.dp),
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                IconButton(
-                                                    onClick = { navController.navigate(Screens.Search.route) },
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.search),
-                                                        contentDescription = stringResource(R.string.search),
-                                                        tint = MaterialTheme.colorScheme.onSurface,
-                                                        modifier = Modifier.size(22.dp),
-                                                    )
-                                                }
+                                            IconButton(
+                                                onClick = { navController.navigate(Screens.Search.route) },
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.search),
+                                                    contentDescription = stringResource(R.string.search),
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(22.dp),
+                                                )
                                             }
 
                                             IconButton(
@@ -1370,7 +1315,6 @@ class MainActivity : FragmentActivity() {
                                     onItemClick = onRailItemClick,
                                     pureBlack = pureBlack,
                                     onSearchLongClick = onRailSearchLongClick,
-                                    onHomeLongHold = { showAccountDialog = true },
                                 )
                             }
                             Box(Modifier.weight(1f)) {
@@ -1455,16 +1399,6 @@ class MainActivity : FragmentActivity() {
                                 showMusicLanguagesDialog = false
                                 onSelectedMusicLanguagesChange(newLangs)
                             },
-                        )
-                    }
-
-                    if (showAccountDialog) {
-                        AccountSettingsDialog(
-                            onDismiss = {
-                                showAccountDialog = false
-                                homeViewModel.refresh()
-                            },
-                            latestVersionName = latestVersionName,
                         )
                     }
 
@@ -1642,17 +1576,6 @@ class MainActivity : FragmentActivity() {
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
 
-        val listenCode =
-            uri.getQueryParameter("code")
-                ?: uri.getQueryParameter("room")
-                ?: uri.pathSegments.getOrNull(1)
-        val isListenLink = uri.pathSegments.firstOrNull() == "listen" || uri.host?.equals("listen", ignoreCase = true) == true
-        if (!listenCode.isNullOrBlank() && isListenLink) {
-            val username = dataStore.get(ListenTogetherUsernameKey, "").ifBlank { "Guest" }
-            listenTogetherManager.joinRoom(listenCode, username)
-            return
-        }
-
         when (val path = uri.pathSegments.firstOrNull()) {
             "playlist" -> {
                 val playlistId = uri.getQueryParameter("list")
@@ -1763,7 +1686,6 @@ val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error(
 val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
-val LocalListenTogetherManager = staticCompositionLocalOf<com.gungun.music.listentogether.ListenTogetherManager?> { null }
 val LocalChangelogState = staticCompositionLocalOf<MutableState<Boolean>> { error("No LocalChangelogState provided") }
 val LocalArtistNameAliases = staticCompositionLocalOf<Map<String, String>> { emptyMap() }
 val LocalIsPlayerExpanded = compositionLocalOf { false }

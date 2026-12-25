@@ -57,7 +57,6 @@ fun AppNavigationRail(
     modifier: Modifier = Modifier,
     pureBlack: Boolean = false,
     onSearchLongClick: (() -> Unit)? = null,
-    onHomeLongHold: (() -> Unit)? = null,
 ) {
     val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val haptics = LocalHapticFeedback.current
@@ -79,12 +78,11 @@ fun AppNavigationRail(
             }
 
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
-            val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
             var suppressNextClick by remember { mutableStateOf(false) }
 
             // Preserve standard onClick semantics for TalkBack/keyboard while supporting touch long-press.
-            if (isSearchItem || isHomeHoldItem) {
+            if (isSearchItem) {
                 LaunchedEffect(interactionSource) {
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
@@ -93,7 +91,7 @@ fun AppNavigationRail(
                                 delay(viewConfiguration.longPressTimeoutMillis)
                                 suppressNextClick = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
+                                onSearchLongClick?.invoke()
                             }
                             is PressInteraction.Cancel -> {
                                 suppressNextClick = false
@@ -136,7 +134,6 @@ fun AppNavigationBar(
     pureBlack: Boolean = false,
     slimNav: Boolean = false,
     onSearchLongClick: (() -> Unit)? = null,
-    onHomeLongHold: (() -> Unit)? = null,
 ) {
     val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
@@ -158,12 +155,11 @@ fun AppNavigationBar(
             }
 
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
-            val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
             var suppressNextClick by remember { mutableStateOf(false) }
 
             // Preserve standard onClick semantics for TalkBack/keyboard while supporting touch long-press.
-            if (isSearchItem || isHomeHoldItem) {
+            if (isSearchItem) {
                 LaunchedEffect(interactionSource) {
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
@@ -172,7 +168,7 @@ fun AppNavigationBar(
                                 delay(viewConfiguration.longPressTimeoutMillis)
                                 suppressNextClick = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
+                                onSearchLongClick?.invoke()
                             }
                             is PressInteraction.Cancel -> {
                                 suppressNextClick = false

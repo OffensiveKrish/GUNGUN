@@ -45,15 +45,7 @@
 
 ---
 
-## 5. Listen Together
-
-- **Real-Time Group Synchronized Listening**: Create or join listening rooms with friends.
-- **Host & Guest Controls**: Hosts control track selection, scrubbing, and play/pause state which mirrors in real time to all room participants.
-- **Sharable Invite Links**: Generate direct invite links (`https://gungun.app/listen?code=XYZ`) with native deep linking into the application.
-
----
-
-## 6. Library & Playlist Management
+## 5. Library & Playlist Management
 
 - **Offline-First Room Library**: Add favorite tracks, follow artists, and save complete albums with instant local search.
 - **Custom Playlists**: Create, reorder, rename, and organize personal playlists.
@@ -62,7 +54,7 @@
 
 ---
 
-## 7. Offline Downloads & Caching
+## 6. Offline Downloads & Caching
 
 - **Automatic Song Caching**: Recently played tracks are cached locally, allowing instant playback without internet.
 - **Explicit Downloads**: Download songs and full playlists for 100% offline listening when traveling or in low-connectivity areas.
@@ -70,7 +62,7 @@
 
 ---
 
-## 8. Material 3 Design & Personalization
+## 7. Material 3 Design & Personalization
 
 - **Material You Dynamic Colors**: Dynamically adapts colors from the device wallpaper (Android 12+).
 - **19 Hand-Crafted Color Schemes**: Modern dark, light, and high-contrast AMOLED black themes.

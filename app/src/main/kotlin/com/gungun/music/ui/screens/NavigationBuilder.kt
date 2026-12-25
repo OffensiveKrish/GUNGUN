@@ -61,7 +61,6 @@ import com.gungun.music.ui.screens.settings.UpdaterScreen
 import com.gungun.music.ui.screens.settings.integrations.DiscordSettings
 import com.gungun.music.ui.screens.settings.integrations.IntegrationScreen
 import com.gungun.music.ui.screens.settings.integrations.LastFMSettings
-import com.gungun.music.ui.screens.settings.integrations.ListenTogetherSettings
 
 import com.gungun.music.ui.screens.wrapped.WrappedScreen
 import com.gungun.music.utils.rememberEnumPreference
@@ -99,16 +98,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable(Screens.Library.route) {
         LibraryScreen()
-    }
-
-    composable(Screens.ListenTogether.route) {
-        ListenTogetherScreen(navController, showTopBar = false)
-    }
-
-    composable(
-        route = "listen_together_from_topbar",
-    ) {
-        ListenTogetherScreen(navController, showTopBar = true)
     }
 
     composable("history") {
@@ -412,10 +401,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("spotify_import") {
         SpotifyImportScreen(navController)
-    }
-
-    composable(route = "settings/integrations/listen_together") {
-        ListenTogetherSettings(navController)
     }
 
     composable("settings/updater") {

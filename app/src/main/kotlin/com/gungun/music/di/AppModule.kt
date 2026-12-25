@@ -15,8 +15,6 @@ import androidx.media3.datasource.cache.SimpleCache
 import com.gungun.music.constants.MaxSongCacheSizeKey
 import com.gungun.music.db.InternalDatabase
 import com.gungun.music.db.MusicDatabase
-import com.gungun.music.listentogether.ListenTogetherClient
-import com.gungun.music.listentogether.ListenTogetherManager
 import com.gungun.music.utils.dataStore
 import com.gungun.music.utils.get
 import dagger.Module
@@ -94,17 +92,4 @@ object AppModule {
         NoOpCacheEvictor(),
         databaseProvider,
     )
-
-    @Singleton
-    @Provides
-    fun provideListenTogetherClient(
-        @ApplicationContext context: Context,
-    ): ListenTogetherClient = ListenTogetherClient(context)
-
-    @Singleton
-    @Provides
-    fun provideListenTogetherManager(
-        @ApplicationContext context: Context,
-        client: ListenTogetherClient,
-    ): ListenTogetherManager = ListenTogetherManager(client, context)
 }
