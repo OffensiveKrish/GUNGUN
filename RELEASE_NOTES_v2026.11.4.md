@@ -1,25 +1,39 @@
 # Gungun (গুনগুন) Music v2026.11.4
 
-This release replaces `v2026.11.3` and completely removes all five older features from the codebase, build configuration, resources, and app UI while retaining all brand, homepage, reliability, and gapless playback improvements.
+This release updates `v2026.11.4` with the redesigned Now Playing screen, real-time PCM FFT beat visualizer, song-adaptive dynamic palette theming, and the new **Gungun Music** 3D folded coral music-note logo with obsidian launcher icon background — while keeping all legacy feature removals and gapless playback improvements.
 
-## Removed Features
-- **Listen Together**: Completely removed the entire feature (all `listentogether/` sources & tests, `listentogether.proto`, `ListenTogetherScreen`, `ListenTogetherSettings`, `ListenTogetherDialog`, `/listen` deep-link intent filter & notification receiver, DI providers, DataStore keys, navigation routes, guest playback guards & menu hooks, protobuf Gradle plugin/dependencies, ProGuard rules, unused `group*` drawables, and strings).
-- **Quick Access Pill Row**: Removed the horizontal `Charts` / `New releases` / `Moods and Genres` / `Identify` / `History` / `Listen Together` / `Music Languages` pill row (`QuickAccessPill`) from the Home greeting hero.
+## What's New in This Build
+- **Redesigned Now Playing Screen**:
+  - Clean top header with `Minimize` button on the left, centered `Now Playing`, and working `Cast / Media Output` selector on the right (FOSS & Izzy open Android Media Output / Cast / Bluetooth settings; GMS uses Google Cast `MediaRouteButton`).
+  - Large centered rounded square artwork (`24dp` radius) constrained to container width and height, with clean unclipped soft drop shadow.
+  - Real-time **23-bar FFT Beat Visualizer** powered by a passive, zero-modification ExoPlayer `AudioProcessor` (`BeatSpectrumAudioProcessor`) running a 512-point Hann-windowed Radix-2 FFT at ~30 fps with stereo tilt, adaptive peak AGC, smooth 60–120 Hz interpolation inside `Canvas`, and a subtle bass-onset pulse on the Play/Pause button. Zero microphone permissions required and zero FFT overhead when Now Playing isn't observed.
+  - **Song-Adaptive Dynamic Theme Colors**: Automatically extracts artwork `Palette` colors per track (cached, smoothly cross-faded) to tint the backdrop glow, artwork border/shadow, visualizer bars, liked heart, progress slider, Play/Pause circle, active Shuffle/Repeat indicators, and Queue accents — falling back to deep navy-black + purple for neutral/missing art.
+  - Single horizontal **Song Information Row** with Title (2-line ellipsis truncation) & Artist on the left and `48dp` `Queue | Favourite | More` buttons on the right.
+  - Full-width seek bar with tabular timestamps and ergonomic playback controls (`Shuffle | Previous | prominent Play/Pause | Next | Repeat`) lifted `52dp` above the bottom gesture bar.
+  - Removed the duplicate bottom `Lyrics / Queue / Download / More` dock; `Lyrics` / `Hide lyrics`, `Download`, and `Sleep timer` remain accessible inside `More` (`PlayerMenu`), and Queue opens from the Song Info Row with a solid opaque bottom bar.
+- **New Gungun Music Brand Identity**:
+  - Replaced logo and app icons across the entire repo with the sculptural 3D folded coral-to-orange musical note paired with the `Gungun` wordmark and `MUSIC` badge (matching `Gungun Video`'s dark ecosystem aesthetic).
+  - Updated primary banner, transparent dark/light lockups, adaptive foregrounds, Android 12+ obsidian `#110E14` launcher & splash backgrounds (`drawable-v31` + `drawable` + `values`), speckle-cleaned monochrome/notification silhouettes, legacy `mipmap-*` webp/png sets, TV banner, Play Store/Fastlane icon, docs logo, favicon, and in-app brand composables (`GungunBrandLogo.kt`, `WrappedIntro.kt`).
+
+## Removed Legacy Features (Retained)
+- **Listen Together**: Completely removed (sources, tests, protobuf, UI screens/dialogs/settings, routes, deep links, DI providers, drawables, strings).
+- **Quick Access Pill Row**: Removed from the Home greeting hero.
 - **Account Popup Dialog**: Removed `AccountSettingsDialog`, `AccountSettings`, and `AccountSettingsViewModel`.
-- **Top Bar Account Icon**: Removed the account/person icon button from the Home top app bar (and the Home long-hold dialog trigger), restoring the consistent `Search` | `अA` | `Settings` top bar actions.
-- **Library Filter Chip Row & Legacy Tab Screens**: Removed the `Playlists` / `Songs` / `Albums` / `Artists` / `Podcasts` filter chip row, the 5 separate legacy tab screens (`LibraryPlaylistsScreen`, `LibrarySongsScreen`, `LibraryAlbumsScreen`, `LibraryArtistsScreen`, `LibraryPodcastsScreen`), `LibraryFilter`, unused library tab ViewModels & preference keys, and the `Default library chips` setting. Library now opens directly to the unified `LibraryMixScreen`.
-
-## Upgraded Player UI & Streamlined Player Menu
-- **Redesigned Now Playing Player**: Ambient blurred artwork backdrop with dynamic palette accent glow (pure black AMOLED preserved when enabled), centered `Now Playing` header with collapse chevron + Cast + More, edge-to-edge rounded hero artwork (`ContentScale.Crop`, zero grey letterbox bars) with subtle glowing border, smooth animated center-mirrored waveform visualizer, single accent-ringed Favorite button, real clickable Album & codec/bitrate metadata pills, sleek thin gradient progress slider with crisp circular thumb, glowing gradient circular Play/Pause control, and a translucent 4-action bottom glass dock (`Lyrics`, `Queue`, `Download` with real progress/saved state, `More`).
-- **Streamlined Player Menu**: Compact slim volume slider, quick actions (`Start radio`, `Add to playlist`, `Share`), core group (`View artist`, `View album`/`View podcast`, `Add to library`, `Sleep timer`, `Details`), and audio group (`Equalizer`, `Tempo & Pitch`). Removed `Pin to speed dial`, redundant `System equalizer`, and duplicate standalone `Download` section from the main menu.
+- **Top Bar Account Icon**: Removed from Home top bar, keeping `Search | अA | Settings`.
+- **Library Filter Chip Row & Legacy Tab Screens**: Removed in favor of the unified `LibraryMixScreen`.
 
 ## Retained Highlights
-- **Gungun Resonance Brand Identity**: Original minimalist geometric open-"G" soundwave mark across adaptive/round/static/monochrome launcher icons, Android TV banner, vector splash screens (with dark-mode fix), Compose wordmark, and web favicon.
-- **Gapless Track Skipping & Uninterrupted Background Playback**: `StreamSingleFlight` request deduplication, adjacent-track stream prefetching, `playQueue()` race-condition generation guards, pre-buffered crossfade, cached hot-path preferences, `STATE_ENDED` fix, audio-focus buffering intent fix, and tuned `DefaultLoadControl` buffering.
+- **Gapless Track Skipping & Uninterrupted Background Playback**: `StreamSingleFlight` request deduplication, adjacent-track prefetching, `playQueue()` generation guards, pre-buffered crossfade, cached hot-path preferences, `STATE_ENDED` fix, audio-focus buffering intent fix, and tuned `DefaultLoadControl` buffering.
 - **Redesigned Home, Explore, Library & Detail Screens**: Greeting hero, always-visible mood filter chips, Speed Dial grid, Recently Played history, New Releases shelf, honest offline/empty/error retry states, accessibility labels, and honest updater/settings behavior.
 
 ## Downloads
 - `Gungun-Music-Release-v2026.11.4.apk` — Optimized universal release build (R8 minified, recommended)
 - `Gungun-Music-Debug-v2026.11.4.apk` — Debug build (`com.gungun.music.debug`)
+
+## Verification
+- `:innertube:test`: 37/37 passed
+- `:app:testFossDebugUnitTest`: 208/208 passed
+- Builds: `:app:assembleFossDebug`, `:app:assembleFossRelease`, `:app:compileGmsDebugKotlin` succeeded
+- Live Android check (`moto g57 power` / `ZD222W4BW3`): verified launcher icon, Home logo, artwork shadow fix, real-time beat visualizer, song-to-song dynamic color shifting, More menu, Queue sheet, and uninterrupted background playback with zero crashes.
 
 **Full Changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.11.2...v2026.11.4
