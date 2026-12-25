@@ -1526,7 +1526,6 @@ class MainActivity : FragmentActivity() {
                             initialLanguages = selectedMusicLanguages,
                             onFinish = { pickedLanguages ->
                                 showWelcome.value = false
-                                onSelectedMusicLanguagesChange(pickedLanguages)
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     safeDataStoreEdit { settings ->
                                         settings[WelcomeSeenKey] = true

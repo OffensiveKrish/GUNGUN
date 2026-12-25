@@ -1,3 +1,15 @@
+---v2026.12.1
+# Gungun Music v2026.12.1 — Language Feed Fix & Indian State Quick-Picker
+
+## What's New
+- **Fixed Language-Based Content Loading**: Clears stale `languageFeedSections` immediately on language changes with a `languageFeedGeneration` guard, stops `load()` from cancelling active identical fetches started by `init`, removes the duplicate `MusicLanguagesKey` write in onboarding finish, syncs `YouTube.locale` before reloading Home on language/country changes, logs `searchSummary` failures via `Timber.w`, scales the category cap (`max(12, count * 2)`, capped at 24), and adds a `YouTube.search(..., FILTER_SONG)` fallback when `searchSummary` fails or returns empty.
+- **Prominent Language Shelves & Feedback**: Promotes selected language shelves right below Speed Dial and Recently Played (`102f`) using float sort keys so multi-section groups never interleave below `MoodAndGenres`, and adds inline **Loading music for …** progress and **Retry** cards.
+- **Region- & Locale-Aware Default Fallback**: Added `MusicLanguages.defaultForRegion(countryCode, localeLanguage)` so empty preferences fall back by country/device language instead of hardcoded `hi` + `bn` — with zero location permissions or IP lookups.
+- **Indian State Quick-Picker**: Added `INDIAN_STATE_PRESETS` covering all **28 Indian states and 8 union territories** and a horizontal **Quick pick by Indian state** chip row inside both `MultiSelectLanguageDialog` (`अA` button & Settings) and `WelcomeScreen` Page 2 (including `as`, `or`, `raj`, `bgc` pills).
+- **Tests**: Added `MusicLanguagesDefaultTest` covering regional fallback and all 36 Indian state/UT presets.
+
+**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.12.0...v2026.12.1
+
 ---v2026.12.0
 # Gungun Music v2026.12.0 — December 2026 Release
 

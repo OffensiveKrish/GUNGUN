@@ -701,6 +701,8 @@ fun HomeScreen(
     val selectedChip by viewModel.selectedChip.collectAsStateWithLifecycle()
     val languageFeedSections by viewModel.languageFeedSections.collectAsStateWithLifecycle()
     val selectedMusicLanguages by viewModel.selectedMusicLanguages.collectAsStateWithLifecycle()
+    val isLanguageFeedLoading by viewModel.isLanguageFeedLoading.collectAsStateWithLifecycle()
+    val languageFeedFailed by viewModel.languageFeedFailed.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
     val isChipLoading by viewModel.isChipLoading.collectAsStateWithLifecycle()
     val homeLoadFailed by viewModel.homeLoadFailed.collectAsStateWithLifecycle()
@@ -1060,6 +1062,7 @@ fun HomeScreen(
             forgottenFavorites,
             communityPlaylists,
             similarRecommendations,
+            selectedMusicLanguages,
             languageFeedSections,
             homePage?.sections,
             explorePage?.newReleaseAlbums,
@@ -1122,12 +1125,16 @@ fun HomeScreen(
                     }
                 }
             } else {
+                val hasExplicitLanguagePrefs = selectedMusicLanguages.isNotEmpty()
                 list.sortedByDescending { section ->
                     when (section) {
-                        is HomeSection.HomePageSection -> section.baseWeight - section.index
-                        is HomeSection.SimilarRecommendation -> section.baseWeight - section.index
-                        is HomeSection.LanguageFeed -> section.baseWeight - section.index
-                        else -> section.baseWeight
+                        is HomeSection.HomePageSection -> section.baseWeight - section.index * 0.01f
+                        is HomeSection.SimilarRecommendation -> section.baseWeight - section.index * 0.01f
+                        is HomeSection.LanguageFeed -> {
+                            val weight = if (hasExplicitLanguagePrefs) 102f else section.baseWeight.toFloat()
+                            weight - section.index * 0.01f
+                        }
+                        else -> section.baseWeight.toFloat()
                     }
                 }
             }
@@ -1315,6 +1322,78 @@ fun HomeScreen(
                                         shape = RoundedCornerShape(16.dp),
                                         modifier = Modifier.width(76.dp),
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Feedback while language-specific music feeds load or if they fail completely
+                if (selectedChip == null && selectedMusicLanguages.isNotEmpty() && languageFeedSections.isEmpty()) {
+                    val selectedNames =
+                        selectedMusicLanguages
+                            .mapNotNull { code -> com.gungun.music.models.MusicLanguages.getByCode(code)?.name }
+                            .joinToString(", ")
+                    if (isLanguageFeedLoading) {
+                        item(key = "language_feed_loading") {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.language_feed_loading_fmt, selectedNames),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    LinearProgressIndicator(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(CircleShape),
+                                    )
+                                }
+                            }
+                        }
+                    } else if (languageFeedFailed) {
+                        item(key = "language_feed_error") {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.language_feed_failed_fmt, selectedNames),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Button(onClick = { viewModel.refresh() }) {
+                                        Text(stringResource(R.string.retry))
+                                    }
                                 }
                             }
                         }
