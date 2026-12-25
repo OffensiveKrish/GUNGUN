@@ -228,15 +228,15 @@
     <string name="wrapped_total_artists_subtitle">Artistas únicos!</string>
     <string name="wrapped_total_songs_title">Você escutou a</string>
     <string name="wrapped_total_songs_subtitle">Músicas únicas!</string>
-    <string name="wrapped_intro_title">GUNGUN</string>
+    <string name="wrapped_intro_title">Gungun Music</string>
     <string name="wrapped_intro_subtitle">É hora de checar o que você tem ouvido por todo esse ano…</string>
     <string name="wrapped_intro_button">vamos lá!</string>
     <string name="wrapped_logo_content_description">Gungun Logo</string>
-    <string name="wrapped_year">2025</string>
+    <string name="wrapped_year">2026</string>
     <string name="wrapped_ready_title">SUA RETROSPECTIVA ESTÁ PRONTA!</string>
     <string name="wrapped_ready_subtitle">Hora de checar o que você adorou em todo esse ano…</string>
     <string name="wrapped_thank_you">Obrigado por ouvir!</string>
-    <string name="wrapped_special_thanks">Agradecimentos especiais ao MO Agamy por criar o Gungun</string>
+    <string name="wrapped_special_thanks">Agradecimentos especiais ao Krishnendu Samanta por criar o Gungun</string>
     <string name="wrapped_close">Fechar Retrospectiva</string>
     <string name="wrapped_playlist_title">Sua Retrospectiva %s</string>
     <string name="wrapped_create_playlist">Criar playlist</string>
@@ -720,7 +720,7 @@
     <string name="recognition_notification_processing">Identificando…</string>
     <string name="recognition_notification_no_match">Nenhuma correspondência encontrada</string>
     <string name="recognition_notification_failed">Reconhecimento falhou</string>
-    <string name="listen_on_metrolist">Ouvir no metrolist</string>
+    <string name="listen_on_metrolist">Ouvir no Gungun Music</string>
     <string name="android_auto">Android Auto</string>
     <string name="android_auto_visible_sections">Seções visíveis</string>
     <string name="android_auto_reorder_hint">Toque em uma seção para ativar ou desativá-la.\nPressione e segure o botão de arrastar para reordenar. A primeira seção será mostrada como padrão</string>

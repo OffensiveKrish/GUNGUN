@@ -8,18 +8,18 @@ if (localPropertiesFile.exists()) {
 }
 
 val baseApplicationId = "com.gungun.music"
-val applicationIdOverride = (System.getenv("GUNGUN_APPLICATION_ID") ?: System.getenv("METROLIST_APPLICATION_ID"))?.takeIf { it.isNotBlank() }
-val appNameOverride = (System.getenv("GUNGUN_APP_NAME") ?: System.getenv("METROLIST_APP_NAME"))?.takeIf { it.isNotBlank() }
+val applicationIdOverride = System.getenv("GUNGUN_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+val appNameOverride = System.getenv("GUNGUN_APP_NAME")?.takeIf { it.isNotBlank() }
 val buildCommit =
-    (System.getenv("GUNGUN_BUILD_COMMIT") ?: System.getenv("METROLIST_BUILD_COMMIT"))
+    System.getenv("GUNGUN_BUILD_COMMIT")
         ?.trim()
         ?.takeIf { it.matches(Regex("[0-9a-fA-F]{7,40}")) }
         ?.take(7)
         ?.lowercase()
-val debugKeystorePathOverride = (System.getenv("GUNGUN_DEBUG_KEYSTORE_PATH") ?: System.getenv("METROLIST_DEBUG_KEYSTORE_PATH"))?.takeIf { it.isNotBlank() }
-val debugKeystorePassword = System.getenv("GUNGUN_DEBUG_KEYSTORE_PASSWORD") ?: System.getenv("METROLIST_DEBUG_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
-val debugKeyAlias = System.getenv("GUNGUN_DEBUG_KEY_ALIAS") ?: System.getenv("METROLIST_DEBUG_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "androiddebugkey"
-val debugKeyPassword = System.getenv("GUNGUN_DEBUG_KEY_PASSWORD") ?: System.getenv("METROLIST_DEBUG_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
+val debugKeystorePathOverride = System.getenv("GUNGUN_DEBUG_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val debugKeystorePassword = System.getenv("GUNGUN_DEBUG_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
+val debugKeyAlias = System.getenv("GUNGUN_DEBUG_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "androiddebugkey"
+val debugKeyPassword = System.getenv("GUNGUN_DEBUG_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
 val persistentDebugKeystoreFile = file("persistent-debug.keystore")
 val workflowDebugKeystoreFile = debugKeystorePathOverride?.let(::file)
 

@@ -1029,7 +1029,7 @@ fun ContentSettings(
         Spacer(modifier = Modifier.height(27.dp))
 
         Material3SettingsGroup(
-            title = "Wrapped",
+            title = stringResource(R.string.recap_settings_title),
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.stats),

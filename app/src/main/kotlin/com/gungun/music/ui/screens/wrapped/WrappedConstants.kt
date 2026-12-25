@@ -5,8 +5,11 @@
 
 package com.gungun.music.ui.screens.wrapped
 
+import java.time.LocalDate
+
 object WrappedConstants {
-    // This is intentionally hardcoded to 2025 and should not be changed.
-    const val YEAR = 2025
-    const val PLAYLIST_NAME = "Gungun 2026"
+    val YEAR: Int
+        get() = LocalDate.now().year
+    val PLAYLIST_NAME: String
+        get() = "Gungun Music $YEAR Recap"
 }

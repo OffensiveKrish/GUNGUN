@@ -8,7 +8,10 @@ package com.gungun.music.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -97,7 +100,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gungun.music.LocalNavController
@@ -1528,59 +1533,136 @@ fun HomeScreen(
                 if (selectedChip == null) {
                     item(key = "wrapped_card") {
                         AnimatedVisibility(visible = shouldShowWrappedCard) {
-                            Card(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                colors =
-                                    CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    ),
+                            val recapYear = remember { java.time.LocalDate.now().year }
+                            val cardShape = RoundedCornerShape(22.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .clip(cardShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(0xFF1D1119),
+                                                Color(0xFF130E18),
+                                                Color(0xFF1A1228),
+                                            ),
+                                        ),
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                BrandAccentRose.copy(alpha = 0.48f),
+                                                Color(0xFFFF6E4E).copy(alpha = 0.32f),
+                                                Color(0xFF8B5CF6).copy(alpha = 0.36f),
+                                            ),
+                                        ),
+                                        shape = cardShape,
+                                    )
+                                    .clickable(enabled = isWrappedDataReady) {
+                                        navController.navigate("wrapped")
+                                    },
                             ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(),
-                                    contentAlignment = Alignment.Center,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 18.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
                                 ) {
-                                    if (isWrappedDataReady) {
-                                        val bbhFont =
-                                            try {
-                                                FontFamily(Font(R.font.bbh_bartle_regular))
-                                            } catch (e: Exception) {
-                                                FontFamily.Default
-                                            }
-                                        Column(
-                                            modifier = Modifier.padding(16.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.wrapped_ready_title),
-                                                style =
-                                                    MaterialTheme.typography.headlineLarge.copy(
-                                                        fontFamily = bbhFont,
-                                                        textAlign = TextAlign.Center,
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color(0xFF111015))
+                                            .border(
+                                                width = 1.dp,
+                                                color = Color.White.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(16.dp),
+                                            ),
+                                    ) {
+                                        Image(
+                                            painter = painterResource(R.drawable.gungun_music_symbol),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(38.dp),
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(14.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.recap_badge_label),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 1.sp,
+                                            ),
+                                            color = Color(0xFFFF7A5C),
+                                            maxLines = 1,
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = stringResource(R.string.recap_ready_title_fmt, recapYear),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.wrapped_ready_subtitle),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.72f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        if (isWrappedDataReady) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        Brush.horizontalGradient(
+                                                            listOf(BrandAccentRose, Color(0xFFFF6E4E)),
+                                                        ),
+                                                    )
+                                                    .clickable { navController.navigate("wrapped") }
+                                                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.recap_explore_action),
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = FontWeight.Bold,
                                                     ),
-                                            )
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = stringResource(R.string.wrapped_ready_subtitle),
-                                                style =
-                                                    MaterialTheme.typography.bodyLarge.copy(
-                                                        textAlign = TextAlign.Center,
-                                                    ),
-                                            )
-                                            Spacer(modifier = Modifier.height(16.dp))
-                                            Button(onClick = {
-                                                navController.navigate("wrapped")
-                                            }) {
-                                                Text(stringResource(R.string.open))
+                                                    color = Color.White,
+                                                )
                                             }
+                                        } else {
+                                            LinearProgressIndicator(
+                                                modifier = Modifier
+                                                    .width(120.dp)
+                                                    .clip(CircleShape),
+                                                color = BrandAccentRose,
+                                                trackColor = Color.White.copy(alpha = 0.14f),
+                                            )
                                         }
-                                    } else {
-                                        ContainedLoadingIndicator()
+                                    }
+
+                                    IconButton(
+                                        onClick = { viewModel.markWrappedAsSeen() },
+                                        modifier = Modifier
+                                            .align(Alignment.Top)
+                                            .size(48.dp),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.close),
+                                            contentDescription = stringResource(R.string.wrapped_close),
+                                            tint = Color.White.copy(alpha = 0.68f),
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                 }
                             }

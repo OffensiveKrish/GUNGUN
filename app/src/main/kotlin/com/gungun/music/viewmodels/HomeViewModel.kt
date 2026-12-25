@@ -289,14 +289,23 @@ class HomeViewModel @Inject constructor(
     val accountName = MutableStateFlow("Guest")
     val accountImageUrl = MutableStateFlow<String?>(null)
 
-	val showWrappedCard: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
-        val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
-        val seen = prefs[WrappedSeenKey] ?: false
-        val month = LocalDate.now().monthValue
-        val isWrappedWindow = month == 12 || month == 1
+    val showWrappedCard: StateFlow<Boolean> =
+        kotlinx.coroutines.flow.combine(
+            context.dataStore.data,
+            database.getTotalPlayTimeInRange(
+                fromTimeStamp = LocalDate.now().withDayOfYear(1).atStartOfDay(),
+                toTimeStamp = LocalDate.now().atTime(23, 59, 59),
+            ),
+        ) { prefs, totalPlayTimeMs ->
+            val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
+            val welcomeSeen = prefs[com.gungun.music.constants.WelcomeSeenKey] ?: false
+            val seen = prefs[WrappedSeenKey] ?: false
+            val month = LocalDate.now().monthValue
+            val isRecapWindow = month == 12 || month == 1
+            val hasListeningHistory = (totalPlayTimeMs ?: 0L) > 0L
 
-        showWrappedPref || (isWrappedWindow && !seen)
-    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+            welcomeSeen && (showWrappedPref || (isRecapWindow && !seen && hasListeningHistory))
+        }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val wrappedSeen: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[WrappedSeenKey] ?: false

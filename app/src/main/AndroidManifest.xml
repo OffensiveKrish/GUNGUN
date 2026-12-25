@@ -190,7 +190,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="gungundiscord" />
-                <data android:scheme="metrolistdiscord" />
                 <data android:host="oauth2" />
                 <data android:pathPrefix="/callback" />
             </intent-filter>

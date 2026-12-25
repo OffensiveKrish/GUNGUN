@@ -157,6 +157,7 @@ import com.gungun.music.constants.EnableLandscapeScalingKey
 import com.gungun.music.constants.ExperimentalLyricsKey
 import com.gungun.music.constants.ForceBottomNavBarKey
 import com.gungun.music.constants.LastSeenVersionKey
+import com.gungun.music.constants.WelcomeSeenKey
 import com.gungun.music.constants.LyricsProviderOrderKey
 import com.gungun.music.constants.MiniPlayerBottomSpacing
 import com.gungun.music.constants.MiniPlayerHeight
@@ -201,6 +202,7 @@ import com.gungun.music.ui.menu.YouTubeSongMenu
 import com.gungun.music.ui.player.BottomSheetPlayer
 import com.gungun.music.ui.screens.Screens
 import com.gungun.music.ui.screens.navigationBuilder
+import com.gungun.music.ui.screens.WelcomeScreen
 import com.gungun.music.ui.screens.settings.ChangelogScreen
 import com.gungun.music.ui.screens.settings.DarkMode
 import com.gungun.music.ui.screens.settings.NavigationTab
@@ -569,6 +571,8 @@ class MainActivity : FragmentActivity() {
         val selectedThemeColor = Color(selectedThemeColorInt)
 
         val showChangelog = rememberSaveable { mutableStateOf(false) }
+        val showWelcome = rememberSaveable { mutableStateOf(false) }
+        val welcomeChecked = rememberSaveable { mutableStateOf(false) }
 
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {
             mutableStateOf(selectedThemeColor)
@@ -685,15 +689,20 @@ class MainActivity : FragmentActivity() {
                 val navController = rememberNavController()
 
                 LaunchedEffect(Unit) {
-                    val lastSeenVersion = dataStore.data.first()[LastSeenVersionKey] ?: ""
+                    val prefs = dataStore.data.first()
+                    val welcomeSeen = prefs[WelcomeSeenKey] ?: false
+                    val lastSeenVersion = prefs[LastSeenVersionKey] ?: ""
                     val currentVersion = BuildConfig.BASE_VERSION_NAME
-                    if (lastSeenVersion.isEmpty()) {
+                    if (!welcomeSeen) {
+                        showWelcome.value = true
+                    } else if (lastSeenVersion.isEmpty()) {
                         safeDataStoreEdit { settings ->
                             settings[LastSeenVersionKey] = currentVersion
                         }
                     } else if (lastSeenVersion != currentVersion) {
                         showChangelog.value = true
                     }
+                    welcomeChecked.value = true
                 }
 
                 val homeViewModel: HomeViewModel = hiltViewModel()
@@ -996,7 +1005,7 @@ class MainActivity : FragmentActivity() {
                     LocalChangelogState provides showChangelog,
                     LocalArtistNameAliases provides artistNameAliases,
                 ) {
-                    if (showChangelog.value) {
+                    if (showChangelog.value && !showWelcome.value) {
                         ChangelogScreen(
                             onDismiss = {
                                 showChangelog.value = false
@@ -1427,7 +1436,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    if (!showChangelog.value) {
+                    if (!showChangelog.value && !showWelcome.value) {
                         availableUpdate?.let { update ->
                             val dismissUpdate: () -> Unit = {
                                 availableUpdate = null
@@ -1499,6 +1508,34 @@ class MainActivity : FragmentActivity() {
                                 },
                             )
                         }
+                    }
+                    // Prevent a 1-frame flash of the Home screen before first-launch onboarding appears.
+                    if (!welcomeChecked.value) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF110E14)),
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = showWelcome.value,
+                        enter = fadeIn(tween(240)),
+                        exit = fadeOut(tween(340)),
+                    ) {
+                        WelcomeScreen(
+                            initialLanguages = selectedMusicLanguages,
+                            onFinish = { pickedLanguages ->
+                                showWelcome.value = false
+                                onSelectedMusicLanguagesChange(pickedLanguages)
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    safeDataStoreEdit { settings ->
+                                        settings[WelcomeSeenKey] = true
+                                        settings[LastSeenVersionKey] = BuildConfig.BASE_VERSION_NAME
+                                        settings[MusicLanguagesKey] = pickedLanguages
+                                    }
+                                }
+                            },
+                        )
                     }
                 }
             }
