@@ -19,13 +19,13 @@
 
 ## 3. Visual Mark & Palette
 
-- **Symbol**: The **Gungun Resonance Mark** — a minimalist geometric open **"G"** curving seamlessly into a horizontal center arm that cradles two rounded vertical soundwave bars.
-- **Gradient (Gungun Aurora)**:
-  - Rose Highlight: `#F23A60`
-  - Brand Crimson: `#9F1239`
-  - Deep Plum Base: `#26092C`
+- **Symbol**: The **Gungun Music Note Mark** — a sculptural 3D folded coral-to-orange musical note matching the Gungun ecosystem brand identity (`Gungun Video` sibling lockup).
+- **Palette**:
+  - Coral Rose Highlight: `#FF2D65`
+  - Warm Coral Orange: `#FF6E4E`
+  - Obsidian Icon Base: `#110E14`
   - Primary Accent (`DefaultThemeColor`): `#D92B5A`
-- **Wordmark**: Vector `GungunBrandBadge` paired with tight-tracked bold **"Gungun"** wordmark and a baseline-aligned rose resonance dot (`GungunWordmark` composable in `ui/component/GungunBrandLogo.kt`).
+- **Wordmark**: `assets/gungun_music_logo.png` (full dark banner), `assets/gungun_music_logo_dark.png` (transparent, white text), `assets/gungun_music_logo_light.png` (transparent, dark text), and in-app `GungunBrandBadge` + `GungunWordmark` (`ui/component/GungunBrandLogo.kt`).
 
 ---
 
@@ -33,11 +33,14 @@
 
 | Asset | Path in Repository | Description |
 | :--- | :--- | :--- |
+| **Primary Logo Banner** | `assets/gungun_music_logo.png` | Full 1200x420 dark banner (`Gungun` + `MUSIC` pill) |
+| **Dark/Light Transparent Logos** | `assets/gungun_music_logo_dark.png` / `_light.png` | 1200x420 transparent wordmark lockups |
+| **Isolated Symbol** | `assets/gungun_music_symbol.png` & `res/drawable/gungun_music_symbol.png` | 3D folded coral musical note RGBA |
+| **Icon Master (1024x1024)** | `assets/gungun_music_icon_1024.png` | Obsidian dark icon with subtle coral radial glow |
 | **Official Application Icon** | `fastlane/metadata/android/en-US/images/icon.png` | High-resolution master squircle icon (512x512) |
-| **In-App Vector Mark** | `app/src/main/res/drawable/ic_gungun_mark.xml` | Crisp 24dp vector mark (viewport 66x66) |
-| **Splash Logo Vector** | `app/src/main/res/drawable/app_logo.xml` | 3-path VectorDrawable for light & dark API 31+ splash |
+| **Splash Logo** | `app/src/main/res/drawable/ic_launcher_foreground.png` | Full-color note centered on `#110E14` splash |
 | **Adaptive Icon Foreground** | `app/src/main/res/drawable/ic_launcher_foreground.png` | Android adaptive icon layer (432x432 RGBA) |
-| **Adaptive Icon Background** | `app/src/main/res/drawable/ic_launcher_background_v31.xml` | Adaptive icon Aurora gradient vector background |
+| **Adaptive Icon Background** | `app/src/main/res/drawable/ic_launcher_background_v31.xml` | Adaptive icon obsidian + coral glow vector background |
 | **Monochrome Themed Icon** | `app/src/main/res/drawable/ic_launcher_monochrome.png` | Android 13+ themed home screen icon |
 | **Notification Silhouette** | `app/src/main/res/drawable/small_icon.png` | 96x96 white status-bar silhouette |
 | **Wordmark PNGs** | `assets/app_brand_logo*.png` & `app/src/main/res/drawable/app_brand_logo*.png` | Light, dark, and default wordmarks |

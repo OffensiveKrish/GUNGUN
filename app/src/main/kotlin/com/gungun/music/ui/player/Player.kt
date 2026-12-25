@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.view.WindowManager
 import android.widget.Toast
@@ -19,7 +18,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -35,8 +34,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,7 +48,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +65,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
@@ -97,13 +94,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -133,7 +130,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -142,27 +138,20 @@ import androidx.media3.common.Player
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
-import com.gungun.music.LocalNavController
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.gungun.music.LocalDatabase
-import com.gungun.music.LocalDownloadUtil
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
-import com.gungun.music.constants.CropAlbumArtKey
 import com.gungun.music.constants.DarkModeKey
 import com.gungun.music.constants.HidePlayerThumbnailKey
 import com.gungun.music.constants.HideStatusBarOnFullscreenKey
 import com.gungun.music.constants.KeepScreenOn
 import com.gungun.music.constants.PlayerBackgroundStyle
 import com.gungun.music.constants.PlayerBackgroundStyleKey
-import com.gungun.music.constants.PlayerButtonsStyle
-import com.gungun.music.constants.PlayerButtonsStyleKey
-import com.gungun.music.constants.PlayerHorizontalPadding
-import com.gungun.music.constants.QueuePeekHeight
 import com.gungun.music.constants.SleepTimerDefaultKey
 import com.gungun.music.constants.SleepTimerFadeOutKey
 import com.gungun.music.constants.SleepTimerStopAfterCurrentSongKey
@@ -170,29 +159,28 @@ import com.gungun.music.constants.SliderStyle
 import com.gungun.music.constants.SliderStyleKey
 import com.gungun.music.constants.SquigglySliderKey
 import com.gungun.music.constants.ThumbnailCornerRadius
-import com.gungun.music.constants.UseNewPlayerDesignKey
 import com.gungun.music.db.entities.LyricsEntity
 import com.gungun.music.extensions.metadata
 import com.gungun.music.extensions.togglePlayPause
 import com.gungun.music.extensions.toggleRepeatMode
 import com.gungun.music.models.MediaMetadata
+import com.gungun.music.playback.audio.AudioBeatAnalyzer
 import com.gungun.music.ui.component.BottomSheet
 import com.gungun.music.ui.component.BottomSheetState
 import com.gungun.music.ui.component.LocalBottomSheetPageState
 import com.gungun.music.ui.component.LocalMenuState
 import com.gungun.music.ui.component.Lyrics
 import com.gungun.music.ui.component.PlayerSliderTrack
-import com.gungun.music.ui.component.ResizableIconButton
 import com.gungun.music.ui.component.SquigglySlider
 import com.gungun.music.ui.component.WavySlider
 import com.gungun.music.ui.component.rememberBottomSheetState
+import com.gungun.music.ui.menu.LyricsMenu
 import com.gungun.music.ui.menu.PlayerMenu
 import com.gungun.music.ui.screens.settings.DarkMode
 import com.gungun.music.ui.theme.PlayerColorExtractor
 import com.gungun.music.ui.theme.PlayerSliderColors
 import com.gungun.music.ui.utils.ShowMediaInfo
 import com.gungun.music.ui.utils.ShowOffsetDialog
-import com.gungun.music.utils.dataStore
 import com.gungun.music.utils.makeTimeString
 import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
@@ -207,9 +195,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.gungun.music.ui.component.Icon as MIcon
-import com.gungun.music.constants.SleepTimerDefaultKey
-import com.gungun.music.constants.SleepTimerFadeOutKey
-import com.gungun.music.constants.SleepTimerStopAfterCurrentSongKey
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -229,14 +214,8 @@ fun BottomSheetPlayer(
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val playerConnection = LocalPlayerConnection.current ?: return
 
-    val (useNewPlayerDesign, onUseNewPlayerDesignChange) =
-        rememberPreference(
-            UseNewPlayerDesignKey,
-            defaultValue = true,
-        )
-    val (hidePlayerThumbnail, onHidePlayerThumbnailChange) = rememberPreference(HidePlayerThumbnailKey, false)
+    val (hidePlayerThumbnail) = rememberPreference(HidePlayerThumbnailKey, false)
     val (hideStatusBarOnFullscreen) = rememberPreference(HideStatusBarOnFullscreenKey, false)
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
 
     var showInlineLyrics by rememberSaveable {
         mutableStateOf(false)
@@ -250,24 +229,12 @@ fun BottomSheetPlayer(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.DEFAULT,
     )
-    val playerButtonsStyle by rememberEnumPreference(
-        key = PlayerButtonsStyleKey,
-        defaultValue = PlayerButtonsStyle.DEFAULT,
-    )
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
     val useDarkTheme =
         remember(darkTheme, isSystemInDarkTheme) {
             if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
-        }
-
-    val shouldUseDarkButtonColors =
-        remember(playerBackground, useDarkTheme) {
-            when (playerBackground) {
-                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> true
-                PlayerBackgroundStyle.DEFAULT -> useDarkTheme
-            }
         }
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -315,11 +282,6 @@ fun BottomSheetPlayer(
         state.collapseSoft()
     }
 
-    val onBackgroundColor =
-        when (playerBackground) {
-            PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.secondary
-            else -> MaterialTheme.colorScheme.onSurface
-        }
     val useBlackBackground =
         remember(isSystemInDarkTheme, darkTheme, pureBlack) {
             val useDarkTheme =
@@ -330,13 +292,12 @@ fun BottomSheetPlayer(
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
-    val currentFormat by playerConnection.currentFormat.collectAsStateWithLifecycle(initialValue = null)
-    val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
+    val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
     val automix by playerConnection.service.automixItems.collectAsStateWithLifecycle()
     val repeatMode by playerConnection.repeatMode.collectAsStateWithLifecycle()
+    val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
     val canSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
-    val isMuted by playerConnection.isMuted.collectAsStateWithLifecycle()
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
     val squigglySlider by rememberPreference(SquigglySliderKey, defaultValue = false)
@@ -413,13 +374,15 @@ fun BottomSheetPlayer(
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
-    val defaultGradientColors = listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant)
-    val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
+    val fallbackSeedColor = Color(0xFF8B5CF6)
+    val fallbackColor = fallbackSeedColor.toArgb()
 
-    LaunchedEffect(mediaMetadata?.id) {
+    LaunchedEffect(mediaMetadata?.id, mediaMetadata?.thumbnailUrl) {
         val currentMetadata = mediaMetadata
-        if (currentMetadata != null && currentMetadata.thumbnailUrl != null) {
-            val cachedColors = gradientColorsCache[currentMetadata.id]
+        val thumbUrl = currentMetadata?.thumbnailUrl
+        if (currentMetadata != null && !thumbUrl.isNullOrBlank()) {
+            val cacheKey = "${currentMetadata.id}|$thumbUrl"
+            val cachedColors = gradientColorsCache[cacheKey]
             if (cachedColors != null) {
                 gradientColors = cachedColors
                 return@LaunchedEffect
@@ -428,40 +391,44 @@ fun BottomSheetPlayer(
                 val request =
                     ImageRequest
                         .Builder(context)
-                        .data(currentMetadata.thumbnailUrl)
+                        .data(thumbUrl)
                         .size(100, 100)
                         .allowHardware(false)
                         .memoryCacheKey("gradient_${currentMetadata.id}")
                         .build()
 
                 val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
-                if (result != null) {
-                    val bitmap = result.image?.toBitmap()
-                    if (bitmap != null) {
-                        val palette =
-                            withContext(Dispatchers.Default) {
-                                Palette
-                                    .from(bitmap)
-                                    .maximumColorCount(8)
-                                    .resizeBitmapArea(100 * 100)
-                                    .generate()
-                            }
-                        val extractedColors =
-                            PlayerColorExtractor.extractGradientColors(
-                                palette = palette,
-                                fallbackColor = fallbackColor,
-                            )
-                        val vibrantSwatch = palette.vibrantSwatch ?: palette.lightVibrantSwatch ?: palette.dominantSwatch
-                        val accentSeed = vibrantSwatch?.rgb?.let(::Color) ?: Color(0xFF9B6BFF)
-                        val enrichedColors =
-                            if (extractedColors.isNotEmpty()) {
-                                extractedColors + accentSeed
-                            } else {
-                                listOf(accentSeed)
-                            }
-                        gradientColorsCache[currentMetadata.id] = enrichedColors
-                        withContext(Dispatchers.Main) { gradientColors = enrichedColors }
-                    }
+                val bitmap = result?.image?.toBitmap()
+                if (bitmap != null) {
+                    val palette =
+                        withContext(Dispatchers.Default) {
+                            Palette
+                                .from(bitmap)
+                                .maximumColorCount(8)
+                                .resizeBitmapArea(100 * 100)
+                                .generate()
+                        }
+                    val extractedColors =
+                        PlayerColorExtractor.extractGradientColors(
+                            palette = palette,
+                            fallbackColor = fallbackColor,
+                        )
+                    val vibrantSwatch =
+                        palette.vibrantSwatch
+                            ?: palette.lightVibrantSwatch
+                            ?: palette.darkVibrantSwatch
+                            ?: palette.dominantSwatch
+                    val accentSeed = vibrantSwatch?.rgb?.let(::Color) ?: fallbackSeedColor
+                    val enrichedColors =
+                        if (extractedColors.isNotEmpty()) {
+                            extractedColors + accentSeed
+                        } else {
+                            listOf(accentSeed)
+                        }
+                    gradientColorsCache[cacheKey] = enrichedColors
+                    withContext(Dispatchers.Main) { gradientColors = enrichedColors }
+                } else {
+                    withContext(Dispatchers.Main) { gradientColors = emptyList() }
                 }
             }
         } else {
@@ -471,13 +438,13 @@ fun BottomSheetPlayer(
 
     val rawAccentPrimary =
         remember(gradientColors) {
-            val candidate = gradientColors.lastOrNull() ?: Color(0xFF9B6BFF)
+            val candidate = gradientColors.lastOrNull() ?: fallbackSeedColor
             val hsv = FloatArray(3)
             android.graphics.Color.colorToHSV(candidate.toArgb(), hsv)
-            if (hsv[1] < 0.28f) {
-                Color(0xFF9B6BFF)
+            if (hsv[1] < 0.22f) {
+                fallbackSeedColor
             } else {
-                hsv[1] = hsv[1].coerceIn(0.45f, 0.85f)
+                hsv[1] = hsv[1].coerceIn(0.48f, 0.88f)
                 hsv[2] = hsv[2].coerceIn(0.72f, 0.96f)
                 Color(android.graphics.Color.HSVToColor(hsv))
             }
@@ -486,147 +453,36 @@ fun BottomSheetPlayer(
         remember(rawAccentPrimary) {
             val hsv = FloatArray(3)
             android.graphics.Color.colorToHSV(rawAccentPrimary.toArgb(), hsv)
-            hsv[0] = (hsv[0] + 34f) % 360f
-            hsv[1] = hsv[1].coerceIn(0.50f, 0.88f)
-            hsv[2] = hsv[2].coerceIn(0.68f, 0.95f)
+            hsv[0] = (hsv[0] + 32f) % 360f
+            hsv[1] = hsv[1].coerceIn(0.50f, 0.90f)
+            hsv[2] = hsv[2].coerceIn(0.72f, 0.98f)
+            Color(android.graphics.Color.HSVToColor(hsv))
+        }
+    val rawAccentDeep =
+        remember(rawAccentPrimary) {
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(rawAccentPrimary.toArgb(), hsv)
+            hsv[1] = (hsv[1] * 1.12f).coerceIn(0.45f, 0.92f)
+            hsv[2] = (hsv[2] * 0.72f).coerceIn(0.38f, 0.78f)
             Color(android.graphics.Color.HSVToColor(hsv))
         }
     val accentPrimary by animateColorAsState(
         targetValue = rawAccentPrimary,
-        animationSpec = tween(durationMillis = 500),
+        animationSpec = tween(durationMillis = 550),
         label = "accentPrimary",
     )
     val accentSecondary by animateColorAsState(
         targetValue = rawAccentSecondary,
-        animationSpec = tween(durationMillis = 500),
+        animationSpec = tween(durationMillis = 550),
         label = "accentSecondary",
     )
-
-    val TextBackgroundColor by animateColorAsState(
-        targetValue = Color.White,
-        label = "TextBackgroundColor",
+    val accentDeep by animateColorAsState(
+        targetValue = rawAccentDeep,
+        animationSpec = tween(durationMillis = 550),
+        label = "accentDeep",
     )
-
-    val icBackgroundColor by animateColorAsState(
-        targetValue =
-            when (playerBackground) {
-                PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surface
-                PlayerBackgroundStyle.BLUR -> Color.Black
-                PlayerBackgroundStyle.GRADIENT -> Color.Black
-            },
-        label = "icBackgroundColor",
-    )
-
-    val (textButtonColor, iconButtonColor) =
-        when {
-            playerBackground == PlayerBackgroundStyle.BLUR ||
-                playerBackground == PlayerBackgroundStyle.GRADIENT -> {
-                when (playerButtonsStyle) {
-                    PlayerButtonsStyle.DEFAULT -> {
-                        Pair(Color.White, Color.Black)
-                    }
-
-                    PlayerButtonsStyle.PRIMARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-
-                    PlayerButtonsStyle.TERTIARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.tertiary,
-                            MaterialTheme.colorScheme.onTertiary,
-                        )
-                    }
-                }
-            }
-
-            else -> {
-                when (playerButtonsStyle) {
-                    PlayerButtonsStyle.DEFAULT -> {
-                        if (useDarkTheme) {
-                            Pair(Color.White, Color.Black)
-                        } else {
-                            Pair(Color.Black, Color.White)
-                        }
-                    }
-
-                    PlayerButtonsStyle.PRIMARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-
-                    PlayerButtonsStyle.TERTIARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.tertiary,
-                            MaterialTheme.colorScheme.onTertiary,
-                        )
-                    }
-                }
-            }
-        }
-
-    // Separate colors for Previous/Next buttons in PRIMARY/TERTIARY modes
-    val (sideButtonContainerColor, sideButtonContentColor) =
-        when {
-            playerBackground == PlayerBackgroundStyle.BLUR ||
-                playerBackground == PlayerBackgroundStyle.GRADIENT -> {
-                when (playerButtonsStyle) {
-                    PlayerButtonsStyle.DEFAULT -> {
-                        Pair(
-                            Color.White.copy(alpha = 0.2f),
-                            Color.White,
-                        )
-                    }
-
-                    PlayerButtonsStyle.PRIMARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-
-                    PlayerButtonsStyle.TERTIARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                            MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                    }
-                }
-            }
-
-            else -> {
-                when (playerButtonsStyle) {
-                    PlayerButtonsStyle.DEFAULT -> {
-                        Pair(
-                            MaterialTheme.colorScheme.surfaceContainerHighest,
-                            MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-
-                    PlayerButtonsStyle.PRIMARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-
-                    PlayerButtonsStyle.TERTIARY -> {
-                        Pair(
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                            MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                    }
-                }
-            }
-        }
-
-    val download by LocalDownloadUtil.current
-        .getDownload(mediaMetadata?.id ?: "")
-        .collectAsStateWithLifecycle(initialValue = null)
+    val textPrimary = Color.White
+    val textSecondary = Color(0xFFB8BDD6)
 
     val sleepTimerEnabled =
         remember(
@@ -825,18 +681,16 @@ fun BottomSheetPlayer(
         }
     }
 
-    val dismissedBound = QueuePeekHeight + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
-
     val queueSheetState =
         rememberBottomSheetState(
-            dismissedBound = dismissedBound,
+            dismissedBound = 0.dp,
             expandedBound = state.expandedBound,
-            collapsedBound = dismissedBound + 1.dp,
-            initialAnchor = 1,
+            collapsedBound = 0.dp,
+            initialAnchor = 0,
         )
 
     val bottomSheetBackgroundColor =
-        if (useBlackBackground) Color.Black else Color(0xFF0A0A12)
+        if (useBlackBackground) Color.Black else Color(0xFF060814)
 
     val openPlayerMenu: () -> Unit = {
         val currentMeta = mediaMetadata
@@ -859,6 +713,8 @@ fun BottomSheetPlayer(
                         }
                     },
                     sleepTimerLabel = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else null,
+                    showInlineLyrics = showInlineLyrics,
+                    onToggleLyrics = { showInlineLyrics = !showInlineLyrics },
                 )
             }
         }
@@ -876,97 +732,65 @@ fun BottomSheetPlayer(
                         .fillMaxSize()
                         .background(bottomSheetBackgroundColor),
             ) {
-                when {
-                    useBlackBackground -> Unit
-                    playerBackground == PlayerBackgroundStyle.GRADIENT -> {
-                        AnimatedContent(
-                            targetState = gradientColors,
-                            transitionSpec = {
-                                fadeIn(tween(800)).togetherWith(fadeOut(tween(800)))
-                            },
-                            label = "gradientBackground",
-                        ) { colors ->
-                            if (colors.isNotEmpty()) {
-                                val gradientColorStops =
-                                    if (colors.size >= 3) {
-                                        arrayOf(
-                                            0.0f to colors[0],
-                                            0.5f to colors[1],
-                                            1.0f to colors[2],
-                                        )
-                                    } else {
-                                        arrayOf(
-                                            0.0f to colors[0],
-                                            0.6f to colors[0].copy(alpha = 0.7f),
-                                            1.0f to Color.Black,
-                                        )
-                                    }
-                                Box(
+                if (!useBlackBackground) {
+                    AnimatedContent(
+                        targetState = mediaMetadata?.thumbnailUrl,
+                        transitionSpec = {
+                            fadeIn(tween(700)).togetherWith(fadeOut(tween(700)))
+                        },
+                        label = "cinematicBackdrop",
+                    ) { thumbnailUrl ->
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .alpha(backgroundAlpha),
+                        ) {
+                            if (thumbnailUrl != null) {
+                                AsyncImage(
+                                    model =
+                                        ImageRequest
+                                            .Builder(context)
+                                            .data(thumbnailUrl)
+                                            .size(120, 120)
+                                            .allowHardware(false)
+                                            .build(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .alpha(0.28f)
+                                            .blur(80.dp),
+                                )
+                            }
+                            Box(
+                                modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .alpha(backgroundAlpha)
-                                        .background(Brush.verticalGradient(colorStops = gradientColorStops))
-                                        .background(Color.Black.copy(alpha = 0.25f)),
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
-                        // Ambient blurred artwork backdrop + radial accent glow for DEFAULT and BLUR modes.
-                        AnimatedContent(
-                            targetState = mediaMetadata?.thumbnailUrl,
-                            transitionSpec = {
-                                fadeIn(tween(800)).togetherWith(fadeOut(tween(800)))
-                            },
-                            label = "blurBackground",
-                        ) { thumbnailUrl ->
-                            Box(modifier = Modifier.fillMaxSize().alpha(backgroundAlpha)) {
-                                if (thumbnailUrl != null) {
-                                    AsyncImage(
-                                        model =
-                                            ImageRequest
-                                                .Builder(context)
-                                                .data(thumbnailUrl)
-                                                .size(120, 120)
-                                                .allowHardware(false)
-                                                .build(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .blur(85.dp),
-                                    )
-                                }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.radialGradient(
-                                                    colors = listOf(
-                                                        accentPrimary.copy(alpha = 0.26f),
-                                                        Color.Transparent,
-                                                    ),
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    accentDeep.copy(alpha = 0.42f),
+                                                    Color(0xFF070A17).copy(alpha = 0.78f),
+                                                    Color(0xFF020308).copy(alpha = 0.96f),
                                                 ),
                                             ),
-                                )
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        Color(0xFF0A0A14).copy(alpha = 0.45f),
-                                                        Color(0xFF090910).copy(alpha = 0.76f),
-                                                        Color(0xFF07070D).copy(alpha = 0.94f),
-                                                    ),
+                                        ),
+                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(
+                                                    accentPrimary.copy(alpha = 0.34f),
+                                                    Color.Transparent,
                                                 ),
                                             ),
-                                )
-                            }
+                                        ),
+                            )
                         }
                     }
                 }
@@ -986,10 +810,18 @@ fun BottomSheetPlayer(
         },
     ) {
         val controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit = { mediaMetadata ->
-            val playPauseRoundness by animateDpAsState(
-                targetValue = if (isPlaying) 24.dp else 36.dp,
-                animationSpec = tween(durationMillis = 90, easing = LinearEasing),
-                label = "playPauseRoundness",
+            val isEpisode = currentSong?.song?.isEpisode == true
+            val isFavorite =
+                if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
+            val favoriteTint by animateColorAsState(
+                targetValue = if (isFavorite) accentSecondary else textPrimary.copy(alpha = 0.90f),
+                animationSpec = tween(durationMillis = 200),
+                label = "favoriteTint",
+            )
+            val favoriteScale by animateFloatAsState(
+                targetValue = if (isFavorite) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "favoriteScale",
             )
 
             if (!showInlineLyrics && !isFullScreen) {
@@ -1000,24 +832,24 @@ fun BottomSheetPlayer(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = PlayerHorizontalPadding)
-                            .padding(bottom = 14.dp),
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 12.dp),
                 )
             }
 
+            // Song Information Row: Title & Artist on the left; Queue, Favourite, and More on the right.
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = PlayerHorizontalPadding),
+                        .padding(start = 20.dp, end = 8.dp),
             ) {
-                AnimatedContent(
-                    targetState = showInlineLyrics,
-                    label = "ThumbnailAnimation",
-                ) { showLyrics ->
-                    if (showLyrics) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    AnimatedVisibility(visible = showInlineLyrics) {
                         val showThumbnailOverlay =
                             isFullScreen && (!effectiveIsPlaying || playbackState == STATE_ENDED)
                         val thumbnailActionLabel =
@@ -1026,11 +858,11 @@ fun BottomSheetPlayer(
                             } else {
                                 stringResource(R.string.play)
                             }
-                        Row {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier =
                                     Modifier
-                                        .size(56.dp)
+                                        .size(48.dp)
                                         .clip(RoundedCornerShape(ThumbnailCornerRadius))
                                         .then(
                                             if (isFullScreen) {
@@ -1060,14 +892,14 @@ fun BottomSheetPlayer(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                                .background(Color(0xFF141017)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_gungun_mark),
+                                        Image(
+                                            painter = painterResource(R.drawable.gungun_music_symbol),
                                             contentDescription = stringResource(R.string.app_name),
-                                            modifier = Modifier.size(36.dp),
-                                            tint = textButtonColor.copy(alpha = 0.78f),
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(30.dp),
                                         )
                                     }
                                 } else {
@@ -1083,54 +915,51 @@ fun BottomSheetPlayer(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color.Black.copy(alpha = 0.4f)),
+                                                .background(Color.Black.copy(alpha = 0.42f)),
                                     )
                                     Icon(
                                         painter =
                                             painterResource(
-                                                when {
-                                                    playbackState == STATE_ENDED -> R.drawable.replay
-                                                    else -> R.drawable.play
-                                                },
+                                                if (playbackState == STATE_ENDED) R.drawable.replay else R.drawable.play,
                                             ),
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                         }
-                    } else {
-                        Spacer(modifier = Modifier.width(0.dp))
                     }
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                ) {
-                    AnimatedContent(
-                        targetState = mediaMetadata.title,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "",
-                    ) { title ->
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = TextBackgroundColor,
-                            modifier =
-                                Modifier
-                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                    .combinedClickable(
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        AnimatedContent(
+                            targetState = mediaMetadata.title,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "songTitle",
+                        ) { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 20.sp,
+                                    lineHeight = 25.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = textPrimary,
+                                modifier =
+                                    Modifier.combinedClickable(
                                         enabled = true,
                                         indication = null,
                                         interactionSource = remember { MutableInteractionSource() },
                                         onClick = {
-                                            val albumId = mediaMetadata.album?.id
-                                                ?: currentSong?.album?.id
-                                                ?: currentSong?.song?.albumId
+                                            val albumId =
+                                                mediaMetadata.album?.id
+                                                    ?: currentSong?.album?.id
+                                                    ?: currentSong?.song?.albumId
                                             if (albumId != null) {
                                                 navController.navigate("album/$albumId")
                                                 state.collapseSoft()
@@ -1144,41 +973,42 @@ fun BottomSheetPlayer(
                                                 .show()
                                         },
                                     ),
-                        )
-                    }
+                            )
+                        }
 
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (mediaMetadata.explicit) MIcon.Explicit()
+                        Spacer(modifier = Modifier.height(3.dp))
 
-                        if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
-                            val annotatedString =
-                                buildAnnotatedString {
-                                    mediaMetadata.artists.forEachIndexed { index, artist ->
-                                        val tag = "artist_${artist.id.orEmpty()}"
-                                        pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
-                                        withStyle(SpanStyle(color = TextBackgroundColor, fontSize = 16.sp)) {
-                                            append(artist.name)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (mediaMetadata.explicit) {
+                                MIcon.Explicit()
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+
+                            if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
+                                val annotatedString =
+                                    buildAnnotatedString {
+                                        mediaMetadata.artists.forEachIndexed { index, artist ->
+                                            val tag = "artist_${artist.id.orEmpty()}"
+                                            pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
+                                            withStyle(SpanStyle(color = textSecondary, fontSize = 14.sp)) {
+                                                append(artist.name)
+                                            }
+                                            pop()
+                                            if (index != mediaMetadata.artists.lastIndex) append(", ")
                                         }
-                                        pop()
-                                        if (index != mediaMetadata.artists.lastIndex) append(", ")
                                     }
-                                }
 
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                        .padding(end = 12.dp),
-                            ) {
                                 var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
                                 var clickOffset by remember { mutableStateOf<Offset?>(null) }
                                 Text(
                                     text = annotatedString,
-                                    style = MaterialTheme.typography.titleMedium.copy(color = TextBackgroundColor),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                        color = textSecondary,
+                                    ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     onTextLayout = { layoutResult = it },
@@ -1236,274 +1066,50 @@ fun BottomSheetPlayer(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
-                if (useNewPlayerDesign) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (showInlineLyrics) {
-                            FilledIconButton(
-                                onClick = { isFullScreen = !isFullScreen },
-                                shape = CircleShape,
-                                colors =
-                                    IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = Color.White.copy(alpha = 0.1f),
-                                        contentColor = Color.White,
-                                    ),
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.fullscreen),
-                                    contentDescription = stringResource(R.string.toggle_fullscreen_lyrics),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-
-                            val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
-                            FilledIconButton(
-                                onClick = {
-                                    menuState.show {
-                                        com.gungun.music.ui.menu.LyricsMenu(
-                                            lyricsProvider = { currentLyrics },
-                                            songProvider = { currentSong?.song },
-                                            mediaMetadataProvider = { mediaMetadata },
-                                            onDismiss = menuState::dismiss,
-                                            onShowOffsetDialog = {
-                                                bottomSheetPageState.show {
-                                                    ShowOffsetDialog(
-                                                        songProvider = { currentSong?.song },
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    }
-                                },
-                                shape = CircleShape,
-                                colors =
-                                    IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = Color.White.copy(alpha = 0.1f),
-                                        contentColor = Color.White,
-                                    ),
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_horiz),
-                                    contentDescription = stringResource(R.string.lyrics_options),
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        } else {
-                            // Single clean accent-ringed Favorite/Like button matching the reference layout.
-                            val isEpisode = currentSong?.song?.isEpisode == true
-                            val isFavorite = if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier =
-                                    Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isFavorite) accentPrimary.copy(alpha = 0.22f)
-                                            else Color.White.copy(alpha = 0.08f),
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = if (isFavorite) accentPrimary.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                                            shape = CircleShape,
-                                        )
-                                        .clickable(onClick = playerConnection::toggleLike),
-                            ) {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            if (isFavorite) R.drawable.favorite else R.drawable.favorite_border,
-                                        ),
-                                    contentDescription = stringResource(R.string.toggle_like_desc),
-                                    tint = if (isFavorite) accentPrimary else Color.White,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    AnimatedContent(targetState = showInlineLyrics, label = "ShareButton") { showLyrics ->
-                        if (showLyrics) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(textButtonColor)
-                                        .clickable { isFullScreen = !isFullScreen },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.fullscreen),
-                                    contentDescription = null,
-                                    tint = iconButtonColor,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.Center)
-                                            .size(24.dp),
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(textButtonColor)
-                                        .clickable {
-                                            val intent =
-                                                Intent().apply {
-                                                    action = Intent.ACTION_SEND
-                                                    type = "text/plain"
-                                                    putExtra(
-                                                        Intent.EXTRA_TEXT,
-                                                        "https://music.youtube.com/watch?v=${mediaMetadata.id}",
-                                                    )
-                                                }
-                                            context.startActivity(Intent.createChooser(intent, null))
-                                        },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.share),
-                                    contentDescription = null,
-                                    tint = iconButtonColor,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.Center)
-                                            .size(24.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.size(12.dp))
-
-                    AnimatedContent(targetState = showInlineLyrics, label = "LikeButton") { showLyrics ->
-                        if (showLyrics) {
-                            val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(textButtonColor)
-                                        .clickable {
-                                            menuState.show {
-                                                com.gungun.music.ui.menu.LyricsMenu(
-                                                    lyricsProvider = { currentLyrics },
-                                                    songProvider = { currentSong?.song },
-                                                    mediaMetadataProvider = { mediaMetadata },
-                                                    onDismiss = menuState::dismiss,
-                                                    onShowOffsetDialog = {
-                                                        bottomSheetPageState.show {
-                                                            ShowOffsetDialog(
-                                                                songProvider = { currentSong?.song },
-                                                            )
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_horiz),
-                                    contentDescription = null,
-                                    tint = iconButtonColor,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.Center)
-                                            .size(24.dp),
-                                )
-                            }
-                        } else {
-                            PlayerMoreMenuButton(
-                                mediaMetadata = mediaMetadata,
-                                state = state,
-                                textButtonColor = textButtonColor,
-                                iconButtonColor = iconButtonColor,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Real metadata pills (only shown when real album / codec / explicit metadata exists)
-            val codecLabel = remember(currentFormat) {
-                currentFormat?.let { fmt ->
-                    val rawCodec = fmt.codecs.lowercase()
-                    val name = when {
-                        rawCodec.contains("opus") -> "OPUS"
-                        rawCodec.contains("mp4a") || fmt.mimeType.contains("mp4") -> "AAC"
-                        rawCodec.contains("flac") -> "FLAC"
-                        else -> fmt.mimeType.substringAfter("audio/").substringBefore(";").uppercase().takeIf { it.isNotBlank() }
-                    }
-                    val kbps = (fmt.bitrate / 1000).takeIf { it > 0 }
-                    when {
-                        name != null && kbps != null -> "$name · ${kbps}k"
-                        name != null -> name
-                        else -> null
-                    }
-                }
-            }
-            val albumMeta = mediaMetadata.album
-            if (!showInlineLyrics && (albumMeta != null || codecLabel != null || mediaMetadata.explicit)) {
-                Spacer(Modifier.height(10.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = PlayerHorizontalPadding),
                 ) {
-                    if (albumMeta != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier =
-                                Modifier
-                                    .weight(1f, fill = false)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                                    .clickable {
-                                        navController.navigate("album/${albumMeta.id}")
-                                        state.collapseSoft()
-                                    }
-                                    .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.music_note),
-                                contentDescription = null,
-                                tint = accentPrimary,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = albumMeta.title,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.88f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                    IconButton(
+                        onClick = { queueSheetState.expandSoft() },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = stringResource(R.string.toggle_queue_desc),
+                            tint = textPrimary.copy(alpha = 0.90f),
+                            modifier = Modifier.size(22.dp),
+                        )
                     }
-                    if (codecLabel != null) {
-                        Text(
-                            text = codecLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = Color.White.copy(alpha = 0.78f),
-                            maxLines = 1,
+
+                    IconButton(
+                        onClick = playerConnection::toggleLike,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (isFavorite) R.drawable.favorite else R.drawable.favorite_border,
+                                ),
+                            contentDescription = stringResource(R.string.toggle_like_desc),
+                            tint = favoriteTint,
                             modifier =
                                 Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .size(22.dp)
+                                    .scale(favoriteScale),
+                        )
+                    }
+
+                    IconButton(
+                        onClick = openPlayerMenu,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.more_vert),
+                            contentDescription = stringResource(R.string.more),
+                            tint = textPrimary.copy(alpha = 0.90f),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
@@ -1571,7 +1177,7 @@ fun BottomSheetPlayer(
                                         .fillMaxWidth()
                                         .height(4.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.18f)),
+                                        .background(Color.White.copy(alpha = 0.16f)),
                             ) {
                                 Box(
                                     modifier =
@@ -1579,11 +1185,11 @@ fun BottomSheetPlayer(
                                             .fillMaxWidth(fraction)
                                             .height(4.dp)
                                             .clip(CircleShape)
-                                            .background(Brush.horizontalGradient(listOf(accentPrimary, accentSecondary))),
+                                            .background(Brush.horizontalGradient(listOf(accentDeep, accentSecondary))),
                                 )
                             }
                         },
-                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
 
@@ -1607,8 +1213,8 @@ fun BottomSheetPlayer(
                                 }
                                 sliderPosition = null
                             },
-                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
-                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            colors = PlayerSliderColors.getSliderColors(accentSecondary, playerBackground, useDarkTheme),
                             isPlaying = effectiveIsPlaying,
                         )
                     } else {
@@ -1630,8 +1236,8 @@ fun BottomSheetPlayer(
                                 }
                                 sliderPosition = null
                             },
-                            colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
-                            modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                            colors = PlayerSliderColors.getSliderColors(accentSecondary, playerBackground, useDarkTheme),
+                            modifier = Modifier.padding(horizontal = 20.dp),
                             isPlaying = effectiveIsPlaying,
                         )
                     }
@@ -1642,7 +1248,9 @@ fun BottomSheetPlayer(
                         SliderState(value = safeSliderValue, trackRange = safeSliderRange)
                     }
                     LaunchedEffect(safeSliderValue) {
-                        sliderState.value = safeSliderValue
+                        if (sliderPosition == null) {
+                            sliderState.value = safeSliderValue
+                        }
                     }
                     Slider(
                         state = sliderState,
@@ -1662,18 +1270,18 @@ fun BottomSheetPlayer(
                             sliderPosition = null
                         },
                         thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                        track = { sliderState ->
+                        track = { trackState ->
                             PlayerSliderTrack(
-                                sliderState = sliderState,
-                                colors = PlayerSliderColors.getSliderColors(textButtonColor, playerBackground, useDarkTheme),
+                                sliderState = trackState,
+                                colors = PlayerSliderColors.getSliderColors(accentSecondary, playerBackground, useDarkTheme),
                             )
                         },
-                        modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
 
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1681,22 +1289,20 @@ fun BottomSheetPlayer(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = PlayerHorizontalPadding + 4.dp),
+                        .padding(horizontal = 20.dp),
             ) {
                 Text(
                     text = makeTimeString(sliderPosition ?: effectivePosition),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextBackgroundColor,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Text(
-                    text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextBackgroundColor,
+                    text = if (duration != C.TIME_UNSET && duration > 0L) makeTimeString(duration) else "",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -1707,285 +1313,231 @@ fun BottomSheetPlayer(
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             ) {
-                Column {
-                    if (useNewPlayerDesign) {
-                        val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
+                val playInteractionSource = remember { MutableInteractionSource() }
+                val isPlayPressed by playInteractionSource.collectIsPressedAsState()
+                val beatPulse by AudioBeatAnalyzer.beatPulse.collectAsStateWithLifecycle()
+                val pressScale by animateFloatAsState(
+                    targetValue = if (isPlayPressed) 0.93f else 1f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    label = "playButtonScale",
+                )
+                val playScale = pressScale * (if (effectiveIsPlaying) 1f + beatPulse * 0.055f else 1f)
+                val playActionLabel =
+                    if (effectiveIsPlaying) stringResource(R.string.player_pause) else stringResource(R.string.play)
 
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = PlayerHorizontalPadding),
+                // Playback Controls: Shuffle, Previous, prominent Play/Pause, Next, Repeat.
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
+                            },
+                            modifier = Modifier.size(48.dp),
                         ) {
+                            Icon(
+                                painter = painterResource(R.drawable.shuffle),
+                                contentDescription = stringResource(R.string.toggle_shuffle_desc),
+                                tint = if (shuffleModeEnabled) accentSecondary else textPrimary.copy(alpha = 0.72f),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        if (shuffleModeEnabled) {
                             Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                ResizableIconButton(
-                                    icon = R.drawable.shuffle,
-                                    color = if (shuffleModeEnabled) accentPrimary else Color.White.copy(alpha = 0.72f),
-                                    contentDescription = stringResource(R.string.toggle_shuffle_desc),
-                                    modifier = Modifier.size(26.dp),
-                                    onClick = {
-                                        playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
-                                    },
-                                )
-                                if (shuffleModeEnabled) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .padding(bottom = 2.dp)
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(accentPrimary),
-                                    )
-                                }
-                            }
-
-                            FilledIconButton(
-                                onClick = playerConnection::seekToPrevious,
-                                enabled = canSkipPrevious,
-                                shape = CircleShape,
-                                colors =
-                                    IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = TextBackgroundColor,
-                                        disabledContainerColor = Color.Transparent,
-                                        disabledContentColor = TextBackgroundColor.copy(alpha = 0.35f),
-                                    ),
-                                modifier = Modifier.size(52.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.skip_previous),
-                                    contentDescription = stringResource(R.string.previous),
-                                    modifier = Modifier.size(34.dp),
-                                )
-                            }
-
-                            Box(
-                                contentAlignment = Alignment.Center,
                                 modifier =
                                     Modifier
-                                        .size(72.dp)
-                                        .shadow(
-                                            elevation = 18.dp,
-                                            shape = CircleShape,
-                                            ambientColor = accentPrimary,
-                                            spotColor = accentPrimary,
-                                        )
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 3.dp)
+                                        .size(4.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(listOf(accentPrimary, accentSecondary)),
-                                        )
-                                        .clickable {
-                                            if (isCasting) {
-                                                if (castIsPlaying) {
-                                                    castHandler?.pause()
-                                                } else {
-                                                    castHandler?.play()
-                                                }
-                                            } else if (playbackState == STATE_ENDED) {
-                                                playerConnection.player.seekTo(0, 0)
-                                                playerConnection.player.playWhenReady = true
-                                            } else {
-                                                playerConnection.togglePlayPause()
-                                            }
+                                        .background(accentSecondary),
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = playerConnection::seekToPrevious,
+                        enabled = canSkipPrevious,
+                        modifier = Modifier.size(52.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_previous),
+                            contentDescription = stringResource(R.string.previous),
+                            tint = if (canSkipPrevious) textPrimary else textPrimary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(72.dp)
+                                .scale(playScale)
+                                .shadow(
+                                    elevation = 20.dp,
+                                    shape = CircleShape,
+                                    ambientColor = accentDeep,
+                                    spotColor = accentSecondary,
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(listOf(accentDeep, accentSecondary)),
+                                )
+                                .clickable(
+                                    interactionSource = playInteractionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClickLabel = playActionLabel,
+                                ) {
+                                    if (isCasting) {
+                                        if (castIsPlaying) {
+                                            castHandler?.pause()
+                                        } else {
+                                            castHandler?.play()
                                         }
-                                        .focusRequester(focusRequester),
-                            ) {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            if (playbackState == STATE_ENDED) {
-                                                R.drawable.replay
-                                            } else if (effectiveIsPlaying) {
-                                                R.drawable.pause
-                                            } else {
-                                                R.drawable.play
-                                            },
-                                        ),
-                                    contentDescription =
-                                        if (effectiveIsPlaying) stringResource(R.string.player_pause) else stringResource(R.string.play),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(34.dp),
-                                )
-                            }
+                                    } else if (playbackState == STATE_ENDED) {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    } else {
+                                        playerConnection.togglePlayPause()
+                                    }
+                                }
+                                .focusRequester(focusRequester),
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    when {
+                                        playbackState == STATE_ENDED -> R.drawable.replay
+                                        effectiveIsPlaying -> R.drawable.pause
+                                        else -> R.drawable.play
+                                    },
+                                ),
+                            contentDescription = playActionLabel,
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
 
-                            FilledIconButton(
-                                onClick = playerConnection::seekToNext,
-                                enabled = canSkipNext,
-                                shape = CircleShape,
-                                colors =
-                                    IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = TextBackgroundColor,
-                                        disabledContainerColor = Color.Transparent,
-                                        disabledContentColor = TextBackgroundColor.copy(alpha = 0.35f),
-                                    ),
-                                modifier = Modifier.size(52.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.skip_next),
-                                    contentDescription = stringResource(R.string.next),
-                                    modifier = Modifier.size(34.dp),
-                                )
-                            }
+                    IconButton(
+                        onClick = playerConnection::seekToNext,
+                        enabled = canSkipNext,
+                        modifier = Modifier.size(52.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_next),
+                            contentDescription = stringResource(R.string.next),
+                            tint = if (canSkipNext) textPrimary else textPrimary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
 
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                ResizableIconButton(
-                                    icon =
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                playerConnection.player.toggleRepeatMode()
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                painter =
+                                    painterResource(
                                         when (repeatMode) {
-                                            Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL -> R.drawable.repeat
                                             Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
                                             else -> R.drawable.repeat
                                         },
-                                    color = if (repeatMode != Player.REPEAT_MODE_OFF) accentPrimary else Color.White.copy(alpha = 0.72f),
-                                    contentDescription = stringResource(R.string.toggle_repeat_desc),
-                                    modifier = Modifier.size(26.dp),
-                                    onClick = {
-                                        playerConnection.player.toggleRepeatMode()
-                                    },
-                                )
-                                if (repeatMode != Player.REPEAT_MODE_OFF) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .padding(bottom = 2.dp)
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(accentPrimary),
-                                    )
-                                }
-                            }
+                                    ),
+                                contentDescription = stringResource(R.string.toggle_repeat_desc),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) accentSecondary else textPrimary.copy(alpha = 0.72f),
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = PlayerHorizontalPadding),
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                ResizableIconButton(
-                                    icon =
-                                        when (repeatMode) {
-                                            Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL -> R.drawable.repeat
-                                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                            else -> throw IllegalStateException()
-                                        },
-                                    color = TextBackgroundColor,
-                                    modifier =
-                                        Modifier
-                                            .size(32.dp)
-                                            .padding(4.dp)
-                                            .align(Alignment.Center)
-                                            .alpha(
-                                                if (repeatMode == Player.REPEAT_MODE_OFF) 0.5f else 1f,
-                                            ),
-                                    onClick = {
-                                        playerConnection.player.toggleRepeatMode()
-                                    },
-                                )
-                            }
-
-                            Box(modifier = Modifier.weight(1f)) {
-                                ResizableIconButton(
-                                    icon = R.drawable.skip_previous,
-                                    enabled = canSkipPrevious,
-                                    color = TextBackgroundColor,
-                                    modifier =
-                                        Modifier
-                                            .size(32.dp)
-                                            .align(Alignment.Center),
-                                    onClick = playerConnection::seekToPrevious,
-                                )
-                            }
-
-                            Spacer(Modifier.width(8.dp))
-
+                        if (repeatMode != Player.REPEAT_MODE_OFF) {
                             Box(
                                 modifier =
                                     Modifier
-                                        .size(72.dp)
-                                        .clip(RoundedCornerShape(playPauseRoundness))
-                                        .background(textButtonColor)
-                                        .clickable {
-                                            if (isCasting) {
-                                                if (castIsPlaying) {
-                                                    castHandler?.pause()
-                                                } else {
-                                                    castHandler?.play()
-                                                }
-                                            } else if (playbackState == STATE_ENDED) {
-                                                playerConnection.player.seekTo(0, 0)
-                                                playerConnection.player.playWhenReady = true
-                                            } else {
-                                                playerConnection.player.togglePlayPause()
-                                            }
-                                        }
-                                        .focusRequester(focusRequester),
-                            ) {
-                                Image(
-                                    painter =
-                                        painterResource(
-                                            if (playbackState ==
-                                                STATE_ENDED
-                                            ) {
-                                                R.drawable.replay
-                                            } else if (effectiveIsPlaying) {
-                                                R.drawable.pause
-                                            } else {
-                                                R.drawable.play
-                                            },
-                                        ),
-                                    contentDescription = null,
-                                    colorFilter = ColorFilter.tint(iconButtonColor),
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.Center)
-                                            .size(36.dp),
-                                )
-                            }
-
-                            Spacer(Modifier.width(8.dp))
-
-                            Box(modifier = Modifier.weight(1f)) {
-                                ResizableIconButton(
-                                    icon = R.drawable.skip_next,
-                                    enabled = canSkipNext,
-                                    color = TextBackgroundColor,
-                                    modifier =
-                                        Modifier
-                                            .size(32.dp)
-                                            .align(Alignment.Center),
-                                    onClick = playerConnection::seekToNext,
-                                )
-                            }
-
-                            Box(modifier = Modifier.weight(1f)) {
-                                // For episodes, show saved state (inLibrary); for songs, show liked state
-                                val isEpisode = currentSong?.song?.isEpisode == true
-                                val isFavorite = if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
-                                ResizableIconButton(
-                                    icon = if (isFavorite) R.drawable.favorite else R.drawable.favorite_border,
-                                    color = if (isFavorite) MaterialTheme.colorScheme.error else TextBackgroundColor,
-                                    modifier =
-                                        Modifier
-                                            .size(32.dp)
-                                            .padding(4.dp)
-                                            .align(Alignment.Center),
-                                    onClick = playerConnection::toggleLike,
-                                )
-                            }
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 3.dp)
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(accentSecondary),
+                            )
                         }
+                    }
+                }
+            }
+        }
+
+        val currentSliderPosition by rememberUpdatedState(sliderPosition)
+        val sliderPositionProvider = remember { { currentSliderPosition } }
+        val isExpandedProvider = remember(state) { { state.isExpanded } }
+
+        val lyricsPane: @Composable () -> Unit = {
+            Box(modifier = Modifier.fillMaxSize()) {
+                InlineLyricsView(
+                    mediaMetadata = mediaMetadata,
+                    showLyrics = true,
+                    positionProvider = { effectivePosition },
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    IconButton(
+                        onClick = { isFullScreen = !isFullScreen },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.fullscreen),
+                            contentDescription = stringResource(R.string.toggle_fullscreen_lyrics),
+                            tint = textPrimary.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val currentMeta = mediaMetadata ?: return@IconButton
+                            menuState.show {
+                                LyricsMenu(
+                                    lyricsProvider = { currentLyrics },
+                                    songProvider = { currentSong?.song },
+                                    mediaMetadataProvider = { currentMeta },
+                                    onDismiss = menuState::dismiss,
+                                    onShowOffsetDialog = {
+                                        bottomSheetPageState.show {
+                                            ShowOffsetDialog(
+                                                songProvider = { currentSong?.song },
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.tune),
+                            contentDescription = stringResource(R.string.lyrics_options),
+                            tint = textPrimary.copy(alpha = 0.85f),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
@@ -1993,7 +1545,6 @@ fun BottomSheetPlayer(
 
         when (LocalConfiguration.current.orientation) {
             Configuration.ORIENTATION_LANDSCAPE -> {
-                // Calculate vertical padding like OuterTune
                 val density = LocalDensity.current
                 val verticalPadding =
                     max(
@@ -2008,7 +1559,8 @@ fun BottomSheetPlayer(
                         Modifier
                             .windowInsetsPadding(
                                 WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).add(verticalWindowInsets),
-                            ).padding(bottom = 24.dp)
+                            )
+                            .padding(bottom = 16.dp)
                             .fillMaxSize(),
                 ) {
                     Box(
@@ -2018,21 +1570,13 @@ fun BottomSheetPlayer(
                                 .weight(1f)
                                 .nestedScroll(state.preUpPostDownNestedScrollConnection),
                     ) {
-                        // Remember lambdas to prevent unnecessary recomposition
-                        val currentSliderPosition by rememberUpdatedState(sliderPosition)
-                        val sliderPositionProvider = remember { { currentSliderPosition } }
-                        val isExpandedProvider = remember(state) { { state.isExpanded } }
                         AnimatedContent(
                             targetState = showInlineLyrics,
                             label = "Lyrics",
                             transitionSpec = { fadeIn() togetherWith fadeOut() },
                         ) { showLyrics ->
                             if (showLyrics) {
-                                InlineLyricsView(
-                                    mediaMetadata = mediaMetadata,
-                                    showLyrics = showLyrics,
-                                    positionProvider = { effectivePosition },
-                                )
+                                lyricsPane()
                             } else {
                                 Thumbnail(
                                     sliderPositionProvider = sliderPositionProvider,
@@ -2051,10 +1595,16 @@ fun BottomSheetPlayer(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier =
                             Modifier
-                                .weight(if (showInlineLyrics) 0.65f else 1f, false)
-                                .animateContentSize()
-                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                                .weight(if (showInlineLyrics) 0.72f else 1f, false)
+                                .animateContentSize(),
                     ) {
+                        if (!isFullScreen) {
+                            PlayerTopHeader(
+                                textColor = Color.White,
+                                onCollapse = { state.collapseSoft() },
+                            )
+                        }
+
                         Spacer(Modifier.weight(1f))
 
                         mediaMetadata?.let {
@@ -2067,55 +1617,38 @@ fun BottomSheetPlayer(
             }
 
             else -> {
-                val bottomPadding by animateDpAsState(
-                    targetValue = if (isFullScreen) 0.dp else queueSheetState.collapsedBound,
-                    label = "bottomPadding",
-                )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         Modifier
-                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                            .padding(bottom = bottomPadding)
-                            .animateContentSize(),
+                            .fillMaxSize()
+                            .windowInsetsPadding(
+                                WindowInsets.systemBars.only(
+                                    WindowInsetsSides.Horizontal + WindowInsetsSides.Top + WindowInsetsSides.Bottom,
+                                ),
+                            ),
                 ) {
+                    if (!isFullScreen) {
+                        PlayerTopHeader(
+                            textColor = Color.White,
+                            onCollapse = { state.collapseSoft() },
+                        )
+                    }
+
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.weight(1f),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                     ) {
-                        // Remember lambdas to prevent unnecessary recomposition
-                        val currentSliderPosition by rememberUpdatedState(sliderPosition)
-                        val sliderPositionProvider = remember { { currentSliderPosition } }
-                        val isExpandedProvider = remember(state) { { state.isExpanded } }
                         AnimatedContent(
                             targetState = showInlineLyrics,
                             label = "Lyrics",
                             transitionSpec = { fadeIn() togetherWith fadeOut() },
                         ) { showLyrics ->
                             if (showLyrics) {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
-                                ) {
-                                    if (!isFullScreen) {
-                                        PlayerTopHeader(
-                                            queueTitle = queueTitle,
-                                            textColor = Color.White,
-                                            accentColor = accentPrimary,
-                                            onCollapse = { state.collapseSoft() },
-                                            onMoreClick = openPlayerMenu,
-                                        )
-                                    }
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        InlineLyricsView(
-                                            mediaMetadata = mediaMetadata,
-                                            showLyrics = showLyrics,
-                                            positionProvider = { effectivePosition },
-                                        )
-                                    }
-                                }
+                                lyricsPane()
                             } else {
                                 Thumbnail(
                                     sliderPositionProvider = sliderPositionProvider,
@@ -2124,8 +1657,6 @@ fun BottomSheetPlayer(
                                     accentColor = accentPrimary,
                                     accentSecondaryColor = accentSecondary,
                                     textColorOverride = Color.White,
-                                    onCollapse = { state.collapseSoft() },
-                                    onMoreClick = openPlayerMenu,
                                 )
                             }
                         }
@@ -2135,38 +1666,19 @@ fun BottomSheetPlayer(
                         controlsContent(it)
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    // Comfortable thumb-zone bottom clearance above the system gesture bar.
+                    Spacer(Modifier.height(52.dp))
                 }
             }
         }
 
-        AnimatedVisibility(
-            visible = !isFullScreen,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top) + slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-        ) {
-            Queue(
-                state = queueSheetState,
-                playerBottomSheetState = state,
-                background =
-                    if (useBlackBackground) {
-                        Color.Black
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                onBackgroundColor = onBackgroundColor,
-                TextBackgroundColor = TextBackgroundColor,
-                textButtonColor = textButtonColor,
-                iconButtonColor = iconButtonColor,
-                pureBlack = pureBlack,
-                showInlineLyrics = showInlineLyrics,
-                playerBackground = playerBackground,
-                accentColor = accentPrimary,
-                onToggleLyrics = {
-                    showInlineLyrics = !showInlineLyrics
-                },
-            )
-        }
+        Queue(
+            state = queueSheetState,
+            playerBottomSheetState = state,
+            background = if (useBlackBackground) Color.Black else Color(0xFF060814),
+            pureBlack = useBlackBackground,
+            accentColor = accentSecondary,
+        )
     }
 }
 
@@ -2286,7 +1798,7 @@ fun InlineLyricsView(
                 Text(
                     text = stringResource(R.string.lyrics_not_found),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.72f),
                     textAlign = TextAlign.Center,
                 )
             }
@@ -2320,49 +1832,73 @@ private fun PlayerWaveformVisualizer(
     accentSecondary: Color,
     modifier: Modifier = Modifier,
 ) {
-    val barCount = 23
-    val phase =
-        if (isPlaying) {
-            val infiniteTransition = rememberInfiniteTransition(label = "playerWaveform")
-            infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = (Math.PI * 2.0).toFloat(),
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(durationMillis = 2200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "waveformPhase",
-            ).value
-        } else {
-            0f
+    val barCount = AudioBeatAnalyzer.BAR_COUNT
+    val displayLevels = remember { FloatArray(barCount) }
+    var frameTick by remember { mutableLongStateOf(0L) }
+
+    DisposableEffect(Unit) {
+        AudioBeatAnalyzer.registerObserver()
+        onDispose { AudioBeatAnalyzer.unregisterObserver() }
+    }
+
+    // Smooth 60-120Hz exponential interpolation driven purely by real decoded PCM FFT energy,
+    // reading StateFlow.value directly inside withFrameNanos for zero recompositions.
+    LaunchedEffect(isPlaying) {
+        var lastNanos = 0L
+        while (isActive) {
+            androidx.compose.runtime.withFrameNanos { nowNanos ->
+                val dtSec =
+                    if (lastNanos == 0L) 0.016f
+                    else ((nowNanos - lastNanos) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
+                lastNanos = nowNanos
+
+                val attackAlpha = (1f - kotlin.math.exp(-dtSec * 30f)).coerceIn(0f, 1f)
+                val releaseAlpha = (1f - kotlin.math.exp(-dtSec * 12f)).coerceIn(0f, 1f)
+                val currentTargets = AudioBeatAnalyzer.levels.value
+
+                for (i in 0 until barCount) {
+                    val goal = if (isPlaying && i < currentTargets.size) currentTargets[i] else 0f
+                    val cur = displayLevels[i]
+                    val k = if (goal > cur) attackAlpha else releaseAlpha
+                    val next = cur + (goal - cur) * k
+                    displayLevels[i] = if (next < 0.003f) 0f else next
+                }
+                frameTick = nowNanos
+            }
         }
-    val activityScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.22f,
-        animationSpec = tween(durationMillis = 320),
-        label = "waveformActivity",
-    )
+    }
 
     Canvas(
         modifier =
             modifier
-                .height(34.dp),
+                .height(36.dp),
     ) {
-        val totalWidth = size.width * 0.62f
+        // Read frameTick inside draw scope so only the Canvas redraws each frame (zero recompositions).
+        if (frameTick < 0L) return@Canvas
+
+        val totalWidth = size.width * 0.68f
         val startX = (size.width - totalWidth) / 2f
         val slot = totalWidth / barCount
-        val barWidth = (slot * 0.48f).coerceAtLeast(2.dp.toPx())
+        val barWidth = (slot * 0.50f).coerceAtLeast(2.5.dp.toPx())
         val centerIdx = (barCount - 1) / 2f
-        val maxBarHeight = size.height * 0.92f
-        val brush = Brush.horizontalGradient(listOf(accentPrimary.copy(alpha = 0.3f), accentPrimary, accentSecondary, accentPrimary.copy(alpha = 0.3f)))
+        val maxBarHeight = size.height * 0.94f
+        val baseHeight = maxOf(barWidth, size.height * 0.14f)
+        val brush =
+            Brush.horizontalGradient(
+                listOf(
+                    accentPrimary.copy(alpha = 0.34f),
+                    accentPrimary,
+                    accentSecondary,
+                    accentPrimary.copy(alpha = 0.34f),
+                ),
+            )
 
         for (i in 0 until barCount) {
             val dist = kotlin.math.abs(i - centerIdx) / centerIdx
-            val envelope = (1f - dist * dist * 0.85f).coerceIn(0.18f, 1f)
-            val wave =
-                0.5f + 0.5f * kotlin.math.sin((phase * 1.4f + i * 0.62f).toDouble()).toFloat() *
-                    (0.55f + 0.45f * kotlin.math.cos((phase * 0.9f - i * 0.45f).toDouble()).toFloat())
-            val heightPx = (maxBarHeight * envelope * (0.2f + 0.8f * wave * activityScale)).coerceAtLeast(barWidth)
+            // Mild natural arch envelope while letting real bass/mid/treble FFT energy lead each bar.
+            val envelope = (1f - dist * dist * 0.38f).coerceIn(0.62f, 1f)
+            val energy = displayLevels[i].coerceIn(0f, 1f)
+            val heightPx = (baseHeight + (maxBarHeight - baseHeight) * energy * envelope).coerceIn(barWidth, maxBarHeight)
             val left = startX + i * slot + (slot - barWidth) / 2f
             val top = (size.height - heightPx) / 2f
             drawRoundRect(
@@ -2371,49 +1907,16 @@ private fun PlayerWaveformVisualizer(
                 size = Size(barWidth, heightPx),
                 cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
             )
+            // Crisp bright crest glint when a bar surges on a drum/vocal hit.
+            if (energy > 0.62f) {
+                val glowAlpha = ((energy - 0.62f) / 0.38f) * 0.42f
+                drawRoundRect(
+                    color = Color.White.copy(alpha = glowAlpha),
+                    topLeft = Offset(left, top),
+                    size = Size(barWidth, heightPx),
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun PlayerMoreMenuButton(
-    mediaMetadata: MediaMetadata,
-    state: BottomSheetState,
-    textButtonColor: Color,
-    iconButtonColor: Color,
-) {
-    val navController = LocalNavController.current
-    val menuState = LocalMenuState.current
-    val bottomSheetPageState = LocalBottomSheetPageState.current
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(textButtonColor)
-                .clickable {
-                    menuState.show {
-                        PlayerMenu(
-                            mediaMetadata = mediaMetadata,
-                            playerBottomSheetState = state,
-                            onShowDetailsDialog = {
-                                mediaMetadata.id.let {
-                                    bottomSheetPageState.show {
-                                        ShowMediaInfo(it)
-                                    }
-                                }
-                            },
-                            onDismiss = menuState::dismiss,
-                        )
-                    }
-                },
-    ) {
-        Image(
-            painter = painterResource(R.drawable.more_horiz),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(iconButtonColor),
-        )
     }
 }

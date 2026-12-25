@@ -1106,4 +1106,8 @@
     <string name="saved">Saved</string>
     <string name="saving">Saving</string>
     <string name="collapse_player">Collapse player</string>
+    <string name="hide_lyrics">Hide lyrics</string>
+    <string name="no_cast_device_selector">No cast or output selector available</string>
+    <string name="queue_locked_desc">Queue locked. Tap to unlock editing</string>
+    <string name="queue_unlocked_desc">Queue unlocked. Tap to lock editing</string>
 </resources>

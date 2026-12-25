@@ -110,6 +110,8 @@ fun PlayerMenu(
     onDismiss: () -> Unit,
     onShowSleepTimer: (() -> Unit)? = null,
     sleepTimerLabel: String? = null,
+    showInlineLyrics: Boolean = false,
+    onToggleLyrics: (() -> Unit)? = null,
 ) {
     mediaMetadata ?: return
     val navController = LocalNavController.current
@@ -462,6 +464,30 @@ fun PlayerMenu(
                                 },
                             ),
                         )
+                        if (onToggleLyrics != null) {
+                            add(
+                                Material3MenuItemData(
+                                    title = {
+                                        Text(
+                                            text = stringResource(
+                                                if (showInlineLyrics) R.string.hide_lyrics else R.string.lyrics,
+                                            ),
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.lyrics),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        onToggleLyrics()
+                                        onDismiss()
+                                    },
+                                ),
+                            )
+                        }
                         if (onShowSleepTimer != null) {
                             add(
                                 Material3MenuItemData(
@@ -487,74 +513,72 @@ fun PlayerMenu(
             )
         }
 
-        if (isQueueTrigger == true) {
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(12.dp)) }
 
-            item {
-                Material3MenuGroup(
-                    items =
-                        listOf(
-                            when (download?.state) {
-                                Download.STATE_COMPLETED -> {
-                                    Material3MenuItemData(
-                                        title = { Text(text = stringResource(R.string.remove_download)) },
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.offline),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        },
-                                        onClick = {
-                                            DownloadService.sendRemoveDownload(
-                                                context,
-                                                ExoDownloadService::class.java,
-                                                mediaMetadata.id,
-                                                false,
-                                            )
-                                        },
-                                    )
-                                }
+        item {
+            Material3MenuGroup(
+                items =
+                    listOf(
+                        when (download?.state) {
+                            Download.STATE_COMPLETED -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.remove_download)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.offline),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            mediaMetadata.id,
+                                            false,
+                                        )
+                                    },
+                                )
+                            }
 
-                                Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
-                                    Material3MenuItemData(
-                                        title = { Text(text = stringResource(R.string.downloading)) },
-                                        icon = {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(24.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                        },
-                                        onClick = {
-                                            DownloadService.sendRemoveDownload(
-                                                context,
-                                                ExoDownloadService::class.java,
-                                                mediaMetadata.id,
-                                                false,
-                                            )
-                                        },
-                                    )
-                                }
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.downloading)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    },
+                                    onClick = {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            mediaMetadata.id,
+                                            false,
+                                        )
+                                    },
+                                )
+                            }
 
-                                else -> {
-                                    Material3MenuItemData(
-                                        title = { Text(text = stringResource(R.string.action_download)) },
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.download),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        },
-                                        onClick = {
-                                            downloadUtil.download(mediaMetadata)
-                                        },
-                                    )
-                                }
-                            },
-                        ),
-                )
-            }
+                            else -> {
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.action_download)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.download),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        downloadUtil.download(mediaMetadata)
+                                    },
+                                )
+                            }
+                        },
+                    ),
+            )
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }

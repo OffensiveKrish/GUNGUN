@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/ic_launcher.png" alt="Gungun (গুনগুন) Music Logo" width="120" />
+<img src="assets/gungun_music_logo.png" alt="Gungun (গুনগুন) Music Logo" width="420" />
 
 # Gungun (গুনগুন) Music
 
@@ -39,7 +39,7 @@ All releases and version history can be found on the [GitHub Releases Page](http
 
 ## ✨ Features
 
-- **Gungun Resonance Identity**: Minimalist geometric soundwave "G" mark on an Aurora Rose-Crimson gradient with adaptive, monochrome, TV banner, vector splash, dark-mode splash, and wordmark branding.
+- **Gungun Music Identity**: Sculptural 3D folded coral-to-orange musical note emblem paired with the bold `Gungun` wordmark and `MUSIC` badge — matching the Gungun ecosystem brand across adaptive, monochrome, TV banner, splash, dark/light wordmarks, and docs.
 - **Personalized Home & Discovery**: Time-of-day greeting hero, always-visible mood filter chips, Speed Dial grid, Recently Played history, Daily Discover, and New Releases.
 - **Ad-Free Music Streaming**: Seamless audio and video streaming from YouTube Music.
 - **Background & Offline Playback**: Listen with your screen off, cache tracks, and download for offline listening.

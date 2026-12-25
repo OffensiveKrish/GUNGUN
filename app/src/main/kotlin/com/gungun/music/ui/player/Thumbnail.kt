@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -128,8 +129,8 @@ private fun calculateThumbnailDimensions(
     val effectiveSize = if (isLandscape) {
         minOf(containerWidth, containerHeight) - (horizontalPadding * 2)
     } else {
-        minOf(containerWidth - (horizontalPadding * 2), containerHeight - 16.dp)
-    }.coerceIn(180.dp, 380.dp)
+        minOf(containerWidth - 40.dp, containerHeight - 16.dp)
+    }.coerceIn(120.dp, 396.dp)
     return ThumbnailDimensions(
         itemWidth = containerWidth,
         containerSize = containerWidth,
@@ -204,11 +205,9 @@ fun Thumbnail(
     modifier: Modifier = Modifier,
     isPlayerExpanded: () -> Boolean = { true },
     isLandscape: Boolean = false,
-    accentColor: Color = Color(0xFF9B6BFF),
-    accentSecondaryColor: Color = Color(0xFFF23A60),
+    accentColor: Color = Color(0xFF8B5CF6),
+    accentSecondaryColor: Color = Color(0xFFA855F7),
     textColorOverride: Color? = null,
-    onCollapse: (() -> Unit)? = null,
-    onMoreClick: (() -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -329,26 +328,13 @@ fun Thumbnail(
             visible = error == null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (!isLandscape) Modifier.statusBarsPadding() else Modifier),
+            modifier = Modifier.fillMaxSize(),
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top
+                verticalArrangement = Arrangement.Center,
             ) {
-                // Now Playing header - hide in landscape mode
-                if (!isLandscape) {
-                    PlayerTopHeader(
-                        queueTitle = queueTitle,
-                        textColor = textBackgroundColor,
-                        accentColor = accentColor,
-                        onCollapse = onCollapse,
-                        onMoreClick = onMoreClick,
-                    )
-                }
-                
                 // Thumbnail content
                 BoxWithConstraints(
                     contentAlignment = Alignment.Center,
@@ -439,15 +425,13 @@ fun Thumbnail(
 }
 
 /**
- * Header component showing collapse chevron, "Now Playing" + source subtitle, Cast, and More.
+ * Header component: Minimize button on the left, "Now Playing" centered, Cast button on the right.
+ * All buttons enforce a 48dp minimum touch target.
  */
 @Composable
 internal fun PlayerTopHeader(
-    queueTitle: String?,
     textColor: Color,
-    accentColor: Color,
     onCollapse: (() -> Unit)?,
-    onMoreClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -459,7 +443,7 @@ internal fun PlayerTopHeader(
         if (onCollapse != null) {
             IconButton(
                 onClick = onCollapse,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.expand_more),
@@ -469,53 +453,25 @@ internal fun PlayerTopHeader(
                 )
             }
         } else {
-            Spacer(modifier = Modifier.size(44.dp))
+            Spacer(modifier = Modifier.size(48.dp))
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.now_playing),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = textColor,
-                maxLines = 1,
-            )
-            val subtitle = queueTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                color = accentColor,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
-        }
+        Text(
+            text = stringResource(R.string.now_playing),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            ),
+            color = textColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-        ) {
-            CastButton(
-                tintColor = textColor,
-                modifier = Modifier.size(38.dp),
-            )
-            if (onMoreClick != null) {
-                IconButton(
-                    onClick = onMoreClick,
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = stringResource(R.string.more_options),
-                        tint = textColor,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        }
+        CastButton(
+            tintColor = textColor,
+            modifier = Modifier.size(48.dp),
+        )
     }
 }
 
@@ -556,10 +512,6 @@ private fun ThumbnailItem(
                 }
             )
             .padding(horizontal = PlayerHorizontalPadding)
-            .graphicsLayer {
-                // Render entire thumbnail item on separate hardware layer for smooth animations
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { offset ->
@@ -596,10 +548,10 @@ private fun ThumbnailItem(
             modifier = Modifier
                 .size(dimensions.thumbnailSize)
                 .shadow(
-                    elevation = 20.dp,
+                    elevation = 14.dp,
                     shape = shape,
-                    ambientColor = accentColor.copy(alpha = 0.45f),
-                    spotColor = accentColor.copy(alpha = 0.45f),
+                    ambientColor = accentColor.copy(alpha = 0.25f),
+                    spotColor = accentColor.copy(alpha = 0.30f),
                 )
                 .clip(shape)
                 .border(
@@ -646,11 +598,11 @@ private fun HiddenThumbnailPlaceholder(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_gungun_mark),
+        Image(
+            painter = painterResource(R.drawable.gungun_music_symbol),
             contentDescription = stringResource(R.string.hide_player_thumbnail),
-            tint = textBackgroundColor.copy(alpha = 0.78f),
-            modifier = Modifier.size(112.dp),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(116.dp),
         )
     }
 }

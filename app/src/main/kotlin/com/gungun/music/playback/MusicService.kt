@@ -209,6 +209,7 @@ import com.gungun.music.models.PersistQueue
 import com.gungun.music.models.toMediaMetadata
 import com.gungun.music.playback.alarm.MusicAlarmScheduler
 import com.gungun.music.playback.alarm.MusicAlarmStore
+import com.gungun.music.playback.audio.BeatSpectrumAudioProcessor
 import com.gungun.music.playback.audio.SilenceDetectorAudioProcessor
 import com.gungun.music.playback.queues.EmptyQueue
 import com.gungun.music.playback.queues.ListQueue
@@ -4212,6 +4213,7 @@ class MusicService :
                         eqProcessor,
                         stereoWidener,
                         silenceProcessor,
+                        BeatSpectrumAudioProcessor(),
                     ),
                     SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                     SonicAudioProcessor(),

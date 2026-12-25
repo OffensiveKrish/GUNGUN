@@ -76,7 +76,7 @@ fun CastButton(
                         }
                     }
             },
-            modifier = modifier.size(56.dp),
+            modifier = modifier.size(48.dp),
         )
     }
 }
