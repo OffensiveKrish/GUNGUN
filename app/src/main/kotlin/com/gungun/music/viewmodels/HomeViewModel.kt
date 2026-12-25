@@ -37,7 +37,7 @@ import kotlinx.coroutines.Job
 import com.gungun.music.constants.QuickPicks
 import com.gungun.music.constants.QuickPicksKey
 import com.gungun.music.constants.ShowWrappedCardKey
-import com.gungun.music.constants.WrappedSeenKey
+import com.gungun.music.constants.WrappedSeenYearKey
 import com.gungun.music.db.MusicDatabase
 import com.gungun.music.db.entities.Album
 import com.gungun.music.db.entities.LocalItem
@@ -297,24 +297,26 @@ class HomeViewModel @Inject constructor(
                 toTimeStamp = LocalDate.now().atTime(23, 59, 59),
             ),
         ) { prefs, totalPlayTimeMs ->
+            val currentYear = LocalDate.now().year
             val showWrappedPref = prefs[ShowWrappedCardKey] ?: false
             val welcomeSeen = prefs[com.gungun.music.constants.WelcomeSeenKey] ?: false
-            val seen = prefs[WrappedSeenKey] ?: false
+            val seenYear = prefs[WrappedSeenYearKey] ?: 0
             val month = LocalDate.now().monthValue
             val isRecapWindow = month == 12 || month == 1
             val hasListeningHistory = (totalPlayTimeMs ?: 0L) > 0L
 
-            welcomeSeen && (showWrappedPref || (isRecapWindow && !seen && hasListeningHistory))
+            welcomeSeen && (showWrappedPref || (isRecapWindow && seenYear != currentYear && hasListeningHistory))
         }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val wrappedSeen: StateFlow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[WrappedSeenKey] ?: false
+        (prefs[WrappedSeenYearKey] ?: 0) == LocalDate.now().year
     }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     fun markWrappedAsSeen() {
+        val currentYear = LocalDate.now().year
         viewModelScope.launch(Dispatchers.IO) {
             context.safeDataStoreEdit {
-                it[WrappedSeenKey] = true
+                it[WrappedSeenYearKey] = currentYear
             }
         }
     }

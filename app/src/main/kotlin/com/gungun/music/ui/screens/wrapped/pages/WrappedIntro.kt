@@ -6,15 +6,9 @@
 package com.gungun.music.ui.screens.wrapped.pages
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,8 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -53,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gungun.music.R
 import com.gungun.music.ui.screens.wrapped.WrappedConstants
+import com.gungun.music.ui.screens.wrapped.components.RecapAccent
+import com.gungun.music.ui.screens.wrapped.components.RecapEyebrowPill
+import com.gungun.music.ui.screens.wrapped.components.RecapPalette
 import kotlinx.coroutines.delay
 
 @Composable
@@ -60,73 +58,46 @@ fun WrappedIntro(onNext: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     val year = remember { WrappedConstants.YEAR }
     LaunchedEffect(Unit) {
-        delay(120)
+        delay(80)
         visible = true
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "recapIntroBg")
-    val drift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "recapDrift",
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF170D1A), Color(0xFF0A090F), Color(0xFF050408)),
-                ),
-            ),
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val c1 = Offset(size.width * (0.3f + 0.35f * drift), size.height * 0.28f)
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFFFF2D65).copy(alpha = 0.28f), Color.Transparent), c1, size.width * 0.8f),
-                center = c1,
-                radius = size.width * 0.8f,
-            )
-            val c2 = Offset(size.width * (0.76f - 0.3f * drift), size.height * 0.70f)
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF8B5CF6).copy(alpha = 0.22f), Color.Transparent), c2, size.width * 0.75f),
-                center = c2,
-                radius = size.width * 0.75f,
-            )
-        }
-
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 28.dp)
+                .widthIn(max = 520.dp)
+                .align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(650)) + slideInVertically(tween(650)) { -24 },
+                enter = fadeIn(tween(550)) + slideInVertically(tween(550)) { -22 },
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(116.dp)
-                        .clip(RoundedCornerShape(32.dp))
+                        .size(112.dp)
+                        .clip(RoundedCornerShape(30.dp))
                         .background(Color(0xFF111015))
                         .border(
                             1.dp,
-                            Brush.linearGradient(listOf(Color(0xFFFF2D65).copy(alpha = 0.6f), Color(0xFFFF6E4E).copy(alpha = 0.4f))),
-                            RoundedCornerShape(32.dp),
+                            Brush.linearGradient(
+                                listOf(
+                                    RecapPalette.Rose.copy(alpha = 0.62f),
+                                    RecapPalette.Coral.copy(alpha = 0.40f),
+                                ),
+                            ),
+                            RoundedCornerShape(30.dp),
                         ),
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.gungun_music_symbol),
                         contentDescription = stringResource(id = R.string.wrapped_logo_content_description),
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(76.dp),
+                        modifier = Modifier.size(72.dp),
                     )
                 }
             }
@@ -135,42 +106,38 @@ fun WrappedIntro(onNext: () -> Unit) {
 
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(700, delayMillis = 150)) + slideInVertically(tween(700, delayMillis = 150)) { 24 },
+                enter = fadeIn(tween(600, delayMillis = 120)) + slideInVertically(tween(600, delayMillis = 120)) { 18 },
             ) {
-                Text(
+                RecapEyebrowPill(
                     text = stringResource(R.string.recap_badge_label),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        letterSpacing = 1.6.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = Color(0xFFFF7A5C),
-                    textAlign = TextAlign.Center,
+                    accentColor = RecapPalette.Coral,
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(750, delayMillis = 250)) + slideInVertically(tween(750, delayMillis = 250)) { 28 },
+                enter = fadeIn(tween(650, delayMillis = 200)) + slideInVertically(tween(650, delayMillis = 200)) { 24 },
             ) {
                 Text(
                     text = "$year",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 64.sp,
-                        lineHeight = 68.sp,
+                        fontSize = 68.sp,
+                        lineHeight = 72.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFFFD6E0), Color(0xFFFFB29E))),
+                        fontFeatureSettings = "tnum",
+                        brush = RecapAccent.RoseCoral.numberBrush,
                     ),
                     textAlign = TextAlign.Center,
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(750, delayMillis = 360)) + slideInVertically(tween(750, delayMillis = 360)) { 20 },
+                enter = fadeIn(tween(650, delayMillis = 300)) + slideInVertically(tween(650, delayMillis = 300)) { 18 },
             ) {
                 Text(
                     text = stringResource(id = R.string.wrapped_intro_title),
@@ -180,16 +147,16 @@ fun WrappedIntro(onNext: () -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(750, delayMillis = 460)),
+                enter = fadeIn(tween(650, delayMillis = 390)),
             ) {
                 Text(
                     text = stringResource(id = R.string.wrapped_intro_subtitle),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFB9B5C7),
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                    color = RecapPalette.Muted,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -197,11 +164,13 @@ fun WrappedIntro(onNext: () -> Unit) {
 
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(tween(700, delayMillis = 650)) + slideInVertically(tween(700, delayMillis = 650)) { it / 2 },
+            enter = fadeIn(tween(600, delayMillis = 480)) + slideInVertically(tween(600, delayMillis = 480)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp, vertical = 48.dp),
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 28.dp, vertical = 28.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -209,7 +178,7 @@ fun WrappedIntro(onNext: () -> Unit) {
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFF2D65), Color(0xFFFF6E4E))))
+                    .background(RecapPalette.PrimaryGradient)
                     .clickable(onClick = onNext),
             ) {
                 Text(

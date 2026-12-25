@@ -1,18 +1,17 @@
----v2026.11.4
-# Gungun Music v2026.11.4 — Streamlined Release
+---v2026.12.0
+# Gungun Music v2026.12.0 — December 2026 Release
 
-## Removed Legacy Features
-- **Listen Together**: Completely removed the Listen Together subsystem (`listentogether/` client/manager/protocol/codec/clock/receiver, tests, `listentogether.proto`, `ListenTogetherScreen`, `ListenTogetherSettings`, `ListenTogetherDialog`, manifest intent filter & receiver, DI providers, preference keys, navigation routes, protobuf build plugin/dependencies, ProGuard rules, unused drawables, and strings).
-- **Quick Access Pill Row**: Removed the horizontal `QuickAccessPill` shortcut row (`Charts`, `New releases`, `Moods and Genres`, `Identify`, `History`, `Listen Together`, `Music Languages`) from the Home greeting hero.
-- **Account Popup Dialog**: Removed `AccountSettingsDialog`, `AccountSettings`, and `AccountSettingsViewModel`.
-- **Top Bar Account Icon**: Removed the account/person icon button from the Home top app bar and restored the consistent `Search` | `अA` | `Settings` top bar actions (also removed the long-hold account trigger on Home navigation items).
-- **Library Filter Chip Row & Legacy Tab Screens**: Removed the `Playlists` / `Songs` / `Albums` / `Artists` / `Podcasts` chip row, the 5 legacy tab screens (`LibraryPlaylistsScreen`, `LibrarySongsScreen`, `LibraryAlbumsScreen`, `LibraryArtistsScreen`, `LibraryPodcastsScreen`), `LibraryFilter`, unused library tab ViewModels & preference keys, and the `Default library chips` setting — Library now renders directly as the unified `LibraryMixScreen`.
+Single consolidated release covering everything since `v2026.11.2`:
 
-## Preserved & Improved
-- **Redesigned Player UI & Streamlined Player Menu**: Ambient blurred artwork backdrop with dynamic palette accent glow, collapse/source/Cast/More header, rounded `ContentScale.Crop` hero artwork (no letterbox bars) with glowing border, smooth center-mirrored waveform visualizer, single Favorite button, real Album/codec metadata pills, sleek thin gradient progress slider, glowing Play/Pause button, translucent 4-action bottom dock (`Lyrics`, `Queue`, `Download`, `More`), slim volume slider, and streamlined `PlayerMenu` (sleep timer moved cleanly in; redundant System EQ, Pin to speed dial, and duplicate Download section removed).
-- Full **Gungun Resonance** brand identity, redesigned Home/Explore/Library UI, and all **gapless track skipping & uninterrupted background playback** fixes (`StreamSingleFlight`, adjacent-track stream prefetch, `playQueue()` generation guards, pre-buffered crossfade, cached hot-path preferences, `STATE_ENDED` fix, audio-focus intent fix, `DefaultLoadControl` tuning).
+## What's New
+- **Redesigned Gungun Music Recap**: Rebuilt `RecapDesignSystem`, `WrappedScreen`, and all Recap pages with drifting rose/coral/violet/amber/indigo glows, story progress bars, glass stat cards with tabular numerals, glowing artwork frames, ranked Top 5 leaderboards, animated equalizer pulse, status-bar & cutout clearance, `48.dp` circular Back/Mute controls, `ConclusionPage` summary stat tiles, `manager.dispose()` cleanup, a branded empty state when listening history is still building, dynamic skipping of empty categories, and per-year `wrapped_seen_year` tracking. Removed unused legacy Recap helpers (`AnimatedBackground.kt`, `AnimatedDecorativeElement.kt`, `AutoResizingText.kt`).
+- **New First-Time Onboarding (`WelcomeScreen`)**: 3-page welcome flow with Gungun Music branding, interactive music language picker (`MusicLanguagesKey`), Skip / Next / Get Started controls, zero 1-frame Home flash, and `WelcomeSeenKey` persistence.
+- **Rebranded Recap & Legacy MetroList Scrub**: Replaced old cover artwork with **Gungun Music Recap 2026** covers, dynamic `WrappedConstants.YEAR`, renamed Settings header, removed `metrolistdiscord` / `__metrolist_search_query__` / `METROLIST_*` fallbacks, and scrubbed legacy references across 34 locale XML files.
+- **Redesigned Now Playing & Real-Time FFT Beat Visualizer**: 23-bar real-time PCM FFT beat visualizer (`BeatSpectrumAudioProcessor`, zero mic permissions), song-adaptive dynamic palette theming, unclipped rounded artwork shadow, single horizontal `Title + Artist | Queue | Favourite | More` row, ergonomic thumb-zone controls, and removed duplicate bottom toolbar.
+- **New Gungun Music Brand Identity**: Sculptural 3D folded coral-to-orange musical note emblem matched to `Gungun Video` on `#111015` obsidian launcher/splash backgrounds across all icon densities, adaptive/monochrome layers, TV banner, docs, and in-app brand badges.
+- **Removed Legacy Features & Gapless Playback**: Removed `Listen Together`, Home Quick Access pill row, Account popup dialog, Home top-bar Account icon, and Library filter chip row / 5 legacy tab screens; preserved all gapless track skipping & background playback improvements.
 
-**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.11.2...v2026.11.4
+**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.11.2...v2026.12.0
 
 ---v2026.11.0
 # KMP status update

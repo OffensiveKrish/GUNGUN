@@ -5,7 +5,6 @@
 
 package com.gungun.music.ui.screens.wrapped.pages
 
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,14 +12,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,98 +29,97 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.gungun.music.R
 import com.gungun.music.db.entities.SongWithStats
-import com.gungun.music.ui.screens.wrapped.components.AnimatedBackground
-import com.gungun.music.ui.screens.wrapped.components.ShapeType
-import com.gungun.music.ui.theme.bbh_bartle
+import com.gungun.music.ui.screens.wrapped.components.RecapAccent
+import com.gungun.music.ui.screens.wrapped.components.RecapEyebrowPill
+import com.gungun.music.ui.screens.wrapped.components.RecapLeaderboardRow
+import com.gungun.music.ui.screens.wrapped.components.formatRecapMinutes
 import kotlinx.coroutines.delay
 
 @Composable
-fun WrappedTop5SongsScreen(topSongs: List<SongWithStats>, isVisible: Boolean) {
+fun WrappedTop5SongsScreen(
+    topSongs: List<SongWithStats>,
+    isVisible: Boolean,
+) {
     var visible by remember { mutableStateOf(false) }
+    val andWord = stringResource(R.string.and)
 
     LaunchedEffect(isVisible) {
         if (isVisible) {
-            delay(200)
+            delay(100)
             visible = true
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedBackground(elementCount = 25, shapeTypes = listOf(ShapeType.Rect))
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 92.dp)
+                .widthIn(max = 540.dp)
+                .align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Center,
         ) {
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(animationSpec = tween(1000, delayMillis = 200)) + slideInVertically(animationSpec = tween(1000, delayMillis = 200))
+                enter = fadeIn(tween(420)) + slideInVertically(tween(420)) { -16 },
             ) {
-                Text(
-                    text = stringResource(id = R.string.wrapped_top_5_songs_title),
-                    fontSize = 48.sp,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
+                RecapEyebrowPill(
+                    text = stringResource(R.string.recap_eyebrow_top_5_songs),
+                    accentColor = RecapAccent.VioletRose.primary,
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Column {
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(480, delayMillis = 80)) + slideInVertically(tween(480, delayMillis = 80)) { 18 },
+            ) {
+                Text(
+                    text = stringResource(id = R.string.wrapped_top_5_songs_title),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 36.sp,
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(26.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 topSongs.forEachIndexed { index, song ->
+                    val artistSubtitle = song.artists
+                        .joinToString(" $andWord ") { it.name }
+                        .ifBlank { song.artistName.orEmpty() }
+
                     AnimatedVisibility(
                         visible = visible,
-                        enter = fadeIn(animationSpec = tween(600, delayMillis = 400 + (index * 200))) + slideInVertically(animationSpec = tween(600, delayMillis = 400 + (index * 200)))
+                        enter = fadeIn(tween(420, delayMillis = 160 + index * 90)) +
+                            slideInVertically(tween(420, delayMillis = 160 + index * 90)) { 28 },
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${index + 1}",
-                                fontFamily = bbh_bartle,
-                                fontSize = 36.sp,
-                                color = Color.White.copy(alpha = 0.8f),
-                                modifier = Modifier.width(40.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            AsyncImage(
-                                model = song.thumbnailUrl,
-                                contentDescription = "Album art",
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                contentScale = ContentScale.Crop
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column {
-                                Text(
-                                    text = song.title,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = song.artists.joinToString(" ${stringResource(R.string.and)} ") { it.name }.ifBlank { song.artistName.orEmpty() },
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
+                        RecapLeaderboardRow(
+                            rank = index + 1,
+                            title = song.title,
+                            subtitle = artistSubtitle,
+                            imageUrl = song.thumbnailUrl,
+                            imageContentDescription = stringResource(R.string.wrapped_top_song_album_art_content_description),
+                            accent = RecapAccent.VioletRose,
+                            isCircular = false,
+                            trailingPill = formatRecapMinutes(song.timeListened),
+                            fallbackIconRes = R.drawable.music_note,
+                        )
                     }
                 }
             }
