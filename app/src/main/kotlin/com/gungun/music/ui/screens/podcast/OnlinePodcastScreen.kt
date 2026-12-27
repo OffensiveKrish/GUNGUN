@@ -85,6 +85,8 @@ import com.gungun.music.ui.component.YouTubeListItem
 import com.gungun.music.ui.menu.YouTubeSongMenu
 import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.viewmodels.OnlinePodcastViewModel
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -294,7 +296,9 @@ fun OnlinePodcastScreen(
                     }
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.gungunAdaptiveTopBar(),
+            colors = gungunTopAppBarColors(),
         )
     }
 }

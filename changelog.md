@@ -1,3 +1,14 @@
+---v2026.12.3
+# Gungun Music v2026.12.3 — Unified Theme, Adaptive Glass Headers & System Defaults
+
+## What's New
+- **Unified Theme & Dynamic Color System**: Centralized **System Default**, **Light**, **Dark**, and **Pure Black** modes across the entire app (defaulting to **System Default** on first install, including light-mode `#FAF8FA` splash screen and theme-aware `WelcomeScreen`). Replaced legacy pink default (`0xFFD92B5A`) with **Gungun Purple** (`0xFF8B5CF6`) with automatic one-time migration while preserving Gungun's original logo colors.
+- **Dynamic Album-Art Theme**: Dedicated toggle in **Theme & Colors** and **Appearance** with a bounded 64-entry LRU cache and Gungun Purple fallback. `Player`, `MiniPlayer`, and `Queue` dynamically follow song artwork when ON and strictly follow the chosen Theme & Color Palette when OFF (`BLUR` remains explicit). Added instant mode-switch backdrop updates, reduced-motion support, and live glass mockup preview.
+- **Adaptive Glass Headers & Chrome**: Shared `gungunTopAppBarColors()` / `Modifier.gungunAdaptiveTopBar()` across 47 in-app `TopAppBar` screens with transparent `Scaffold`s and status-bar scroll scrim. Aligned compact `56.dp` frosted-glass Mini-Player with persistent Bottom Navigation.
+- **Home Discovery, Library, Settings & Preferences**: Dedicated discovery sections and View All routes with language/genre personalization; removed the unnecessary search bar from the 17-language picker dialog; streamlined Library and Settings with local-only profile setup; restored native lock-screen ribbon-note icon (`R.drawable.small_icon`) and **Show Like on media card** toggle without any overlay permission.
+
+**Full changelog**: https://github.com/OffensiveKrish/GUNGUN/compare/v2026.12.2...v2026.12.3
+
 ---v2026.12.2
 # Gungun Music v2026.12.2 — Final Release (Native Language Browse & 17 Approved Languages)
 

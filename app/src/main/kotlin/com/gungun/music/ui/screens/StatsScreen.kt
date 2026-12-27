@@ -96,6 +96,8 @@ import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.StatsViewModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -785,6 +787,8 @@ fun StatsScreen(
                 }
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }
 

@@ -43,6 +43,9 @@ import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.Material3SettingsGroup
 import com.gungun.music.ui.component.Material3SettingsItem
 import com.gungun.music.ui.utils.backToMain
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun SpotifyImportScreen(
@@ -57,6 +60,7 @@ fun SpotifyImportScreen(
   var showAddByLink by remember { mutableStateOf(false) }
 
   Scaffold(
+      containerColor = Color.Transparent,
     modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
       TopAppBar(
@@ -66,7 +70,9 @@ fun SpotifyImportScreen(
             Icon(painterResource(R.drawable.arrow_back), null)
           }
         },
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+          modifier = Modifier.gungunAdaptiveTopBar(),
+          colors = gungunTopAppBarColors(),
       )
     }
   ) { innerPadding ->

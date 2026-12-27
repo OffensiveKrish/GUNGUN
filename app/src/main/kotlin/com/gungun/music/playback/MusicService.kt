@@ -141,6 +141,7 @@ import com.gungun.music.constants.HideExplicitKey
 import com.gungun.music.constants.HideVideoSongsKey
 import com.gungun.music.constants.HistoryDuration
 import com.gungun.music.constants.LastFMUseNowPlaying
+import com.gungun.music.constants.MediaNotificationLikeKey
 import com.gungun.music.constants.MediaSessionConstants
 import com.gungun.music.constants.MediaSessionConstants.CommandAddToTargetPlaylist
 import com.gungun.music.constants.MediaSessionConstants.CommandToggleLike
@@ -209,6 +210,7 @@ import com.gungun.music.models.PersistQueue
 import com.gungun.music.models.toMediaMetadata
 import com.gungun.music.playback.alarm.MusicAlarmScheduler
 import com.gungun.music.playback.alarm.MusicAlarmStore
+import com.gungun.music.playback.audio.AudioBeatAnalyzer
 import com.gungun.music.playback.audio.BeatSpectrumAudioProcessor
 import com.gungun.music.playback.audio.SilenceDetectorAudioProcessor
 import com.gungun.music.playback.queues.EmptyQueue
@@ -539,6 +541,8 @@ class MusicService :
     private var cachedRememberShuffleAndRepeat = true
     @Volatile
     private var cachedResumeOnBluetoothConnect = false
+    @Volatile
+    private var cachedMediaNotificationLike = false
 
     // URL cache for stream URLs - class-level so it can be invalidated on errors
     private val songUrlCache = StreamUrlCache()
@@ -683,6 +687,10 @@ class MusicService :
                     val trackingCallback =
                         MediaNotification.Provider.Callback { notification ->
                             if (taskCleared) return@Callback
+                            notification.notification.visibility = Notification.VISIBILITY_PUBLIC
+                            if (notification.notification.color == Notification.COLOR_DEFAULT) {
+                                notification.notification.color = GUNGUN_NOTIFICATION_ACCENT
+                            }
                             latestMediaNotification = notification.notification
                             onNotificationChangedCallback.onNotificationChanged(notification)
                         }
@@ -694,6 +702,10 @@ class MusicService :
                             actionFactory,
                             trackingCallback,
                         ).also { mediaNotification ->
+                            mediaNotification.notification.visibility = Notification.VISIBILITY_PUBLIC
+                            if (mediaNotification.notification.color == Notification.COLOR_DEFAULT) {
+                                mediaNotification.notification.color = GUNGUN_NOTIFICATION_ACCENT
+                            }
                             latestMediaNotification = mediaNotification.notification
                         }
                 }
@@ -746,6 +758,7 @@ class MusicService :
         if (startupPrefs!![RememberShuffleAndRepeatKey] ?: true) {
             player.shuffleModeEnabled = startupPrefs!![ShuffleModeKey] ?: false
         }
+        updateNotification()
 
         // Keep a connected controller so that notification works
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
@@ -894,7 +907,7 @@ class MusicService :
             }
         }
 
-        currentSong.debounce(1000).collect(scope) { song ->
+        currentSong.debounce(150).collect(scope) { song ->
             updateNotification()
             updateWidgetUI(player.isPlaying)
         }
@@ -1318,6 +1331,14 @@ class MusicService :
         scope.launch {
             dataStore.data.map { it[ResumeOnBluetoothConnectKey] ?: false }.distinctUntilChanged().collect { cachedResumeOnBluetoothConnect = it }
         }
+        scope.launch {
+            dataStore.data.map { it[MediaNotificationLikeKey] ?: false }.distinctUntilChanged().collect { preferLike ->
+                cachedMediaNotificationLike = preferLike
+                if (::player.isInitialized) {
+                    updateNotification()
+                }
+            }
+        }
         if (startupPrefs!![PersistentQueueKey] ?: true) {
             val queueFile = filesDir.resolve(PERSISTENT_QUEUE_FILE)
             if (queueFile.exists()) {
@@ -1737,70 +1758,101 @@ class MusicService :
     }
 
     private fun updateNotification(isLiked: Boolean? = currentSong.value?.song?.let { if (it.isEpisode) it.inLibrary != null else it.liked }) {
-        mediaSession?.setCustomLayout(
-            listOf(
-                CommandButton
-                    .Builder()
-                    .setDisplayName(
-                        getString(
-                            if (isLiked == true) {
-                                R.string.action_remove_like
-                            } else {
-                                R.string.action_like
-                            },
-                        ),
-                    ).setIconResId(if (isLiked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
-                    .setSessionCommand(CommandToggleLike)
-                    .setEnabled(currentSong.value != null)
-                    .build(),
-                CommandButton
-                    .Builder()
-                    .setDisplayName(getString(R.string.close))
-                    .setIconResId(R.drawable.close)
-                    .setSessionCommand(MediaSessionConstants.CommandClose)
-                    .build(),
-                CommandButton
-                    .Builder()
-                    .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
-                    .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
-                    .setSessionCommand(CommandToggleShuffle)
-                    .build(),
-                CommandButton
-                    .Builder()
-                    .setDisplayName(
-                        getString(
-                            when (player.repeatMode) {
-                                REPEAT_MODE_OFF -> R.string.repeat_mode_off
-                                REPEAT_MODE_ONE -> R.string.repeat_mode_one
-                                REPEAT_MODE_ALL -> R.string.repeat_mode_all
-                                else -> throw IllegalStateException()
-                            },
-                        ),
-                    ).setIconResId(
-                        when (player.repeatMode) {
-                            REPEAT_MODE_OFF -> R.drawable.repeat
-                            REPEAT_MODE_ONE -> R.drawable.repeat_one_on
-                            REPEAT_MODE_ALL -> R.drawable.repeat_on
-                            else -> throw IllegalStateException()
-                        },
-                    ).setSessionCommand(CommandToggleRepeatMode)
-                    .build(),
-                CommandButton
-                    .Builder()
-                    .setDisplayName(getString(R.string.start_radio))
-                    .setIconResId(R.drawable.radio)
-                    .setSessionCommand(CommandToggleStartRadio)
-                    .setEnabled(currentSong.value != null)
-                    .build(),
-                CommandButton
-                    .Builder()
-                    .setDisplayName(getString(R.string.android_auto_target_playlist))
-                    .setIconResId(R.drawable.playlist_add)
-                    .setSessionCommand(CommandAddToTargetPlaylist)
-                    .setEnabled(currentSong.value != null)
-                    .build(),
-            ),
-        )
+        val shuffleEnabled = player.shuffleModeEnabled
+        val hasCurrentSong = currentSong.value != null
+        val buttonsBuilder = ImmutableList.builder<CommandButton>()
+        for (spec in resolveLockScreenControlSlots(cachedMediaNotificationLike)) {
+            val button =
+                when (spec.action) {
+                    LockScreenControlAction.SHUFFLE ->
+                        CommandButton
+                            .Builder(if (shuffleEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                            .setDisplayName(getString(if (shuffleEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
+                            .setCustomIconResId(if (shuffleEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+                            .setSessionCommand(CommandToggleShuffle)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+
+                    LockScreenControlAction.REPEAT ->
+                        CommandButton
+                            .Builder(
+                                when (player.repeatMode) {
+                                    REPEAT_MODE_OFF -> CommandButton.ICON_REPEAT_OFF
+                                    REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                                    REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                                    else -> CommandButton.ICON_REPEAT_OFF
+                                },
+                            ).setDisplayName(
+                                getString(
+                                    when (player.repeatMode) {
+                                        REPEAT_MODE_OFF -> R.string.repeat_mode_off
+                                        REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                                        REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                                        else -> R.string.repeat_mode_off
+                                    },
+                                ),
+                            ).setCustomIconResId(
+                                when (player.repeatMode) {
+                                    REPEAT_MODE_OFF -> R.drawable.repeat
+                                    REPEAT_MODE_ONE -> R.drawable.repeat_one_on
+                                    REPEAT_MODE_ALL -> R.drawable.repeat_on
+                                    else -> R.drawable.repeat
+                                },
+                            ).setSessionCommand(CommandToggleRepeatMode)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+
+                    LockScreenControlAction.LIKE ->
+                        CommandButton
+                            .Builder(if (isLiked == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                            .setDisplayName(
+                                getString(
+                                    if (isLiked == true) {
+                                        R.string.action_remove_like
+                                    } else {
+                                        R.string.action_like
+                                    },
+                                ),
+                            ).setCustomIconResId(if (isLiked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
+                            .setSessionCommand(CommandToggleLike)
+                            .setEnabled(hasCurrentSong)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+
+                    LockScreenControlAction.RADIO ->
+                        CommandButton
+                            .Builder(CommandButton.ICON_UNDEFINED)
+                            .setDisplayName(getString(R.string.start_radio))
+                            .setCustomIconResId(R.drawable.radio)
+                            .setSessionCommand(CommandToggleStartRadio)
+                            .setEnabled(hasCurrentSong)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+
+                    LockScreenControlAction.ADD_TO_PLAYLIST ->
+                        CommandButton
+                            .Builder(CommandButton.ICON_PLAYLIST_ADD)
+                            .setDisplayName(getString(R.string.android_auto_target_playlist))
+                            .setCustomIconResId(R.drawable.playlist_add)
+                            .setSessionCommand(CommandAddToTargetPlaylist)
+                            .setEnabled(hasCurrentSong)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+
+                    LockScreenControlAction.CLOSE ->
+                        CommandButton
+                            .Builder(CommandButton.ICON_STOP)
+                            .setDisplayName(getString(R.string.close))
+                            .setCustomIconResId(R.drawable.close)
+                            .setSessionCommand(MediaSessionConstants.CommandClose)
+                            .setSlots(*spec.toSlotArray())
+                            .build()
+                }
+            buttonsBuilder.add(button)
+        }
+        val buttons = buttonsBuilder.build()
+        mediaSession?.setMediaButtonPreferences(buttons)
+        mediaSession?.setCustomLayout(buttons)
     }
 
     /**
@@ -2965,6 +3017,9 @@ class MusicService :
                 startWidgetUpdates()
             } else {
                 stopWidgetUpdates()
+                if (castConnectionHandler?.isCasting?.value != true) {
+                    AudioBeatAnalyzer.reset()
+                }
                 if (isScreenOff) {
                     screenOffHandler.removeCallbacks(screenOffTimeout)
                     screenOffHandler.postDelayed(screenOffTimeout, 600_000)
@@ -4379,6 +4434,8 @@ class MusicService :
             .setContentTitle(getString(R.string.music_player))
             .setContentText("")
             .setSmallIcon(R.drawable.small_icon)
+            .setColor(GUNGUN_NOTIFICATION_ACCENT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pending)
             .setOngoing(true)
             .build()
@@ -5415,6 +5472,7 @@ class MusicService :
 
         const val CHANNEL_ID = "music_channel_01"
         const val NOTIFICATION_ID = 888
+        const val GUNGUN_NOTIFICATION_ACCENT = 0xFF7C3AED.toInt()
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
         const val PERSISTENT_QUEUE_FILE = "persistent_queue.data"
@@ -5422,6 +5480,31 @@ class MusicService :
         const val PERSISTENT_PLAYER_STATE_FILE = "persistent_player_state.data"
         const val MAX_CONSECUTIVE_ERR = 5
         const val MAX_RETRY_COUNT = 10
+
+        internal fun resolveLockScreenControlSlots(preferLike: Boolean): List<LockScreenControlSlot> =
+            listOf(
+                // Outer slots on Android 13+ SystemUI lock-screen card: Shuffle | Prev | Play/Pause | Next | Repeat (or Like)
+                LockScreenControlSlot(
+                    action = LockScreenControlAction.SHUFFLE,
+                    primarySlot = CommandButton.SLOT_BACK_SECONDARY,
+                    overflowSlot = CommandButton.SLOT_OVERFLOW,
+                ),
+                LockScreenControlSlot(
+                    action = if (preferLike) LockScreenControlAction.LIKE else LockScreenControlAction.REPEAT,
+                    primarySlot = CommandButton.SLOT_FORWARD_SECONDARY,
+                    overflowSlot = CommandButton.SLOT_OVERFLOW,
+                ),
+                LockScreenControlSlot(
+                    action = if (preferLike) LockScreenControlAction.REPEAT else LockScreenControlAction.LIKE,
+                    primarySlot = CommandButton.SLOT_OVERFLOW,
+                ),
+                LockScreenControlSlot(LockScreenControlAction.RADIO, CommandButton.SLOT_OVERFLOW),
+                LockScreenControlSlot(LockScreenControlAction.ADD_TO_PLAYLIST, CommandButton.SLOT_OVERFLOW),
+                LockScreenControlSlot(LockScreenControlAction.CLOSE, CommandButton.SLOT_OVERFLOW),
+            )
+
+        internal val LOCK_SCREEN_CONTROL_SLOTS: List<LockScreenControlSlot> =
+            resolveLockScreenControlSlots(preferLike = false)
 
         private const val INITIAL_BUFFER_RECOVERY_DELAY_MS = 15_000L
         private const val INITIAL_BUFFER_RECOVERY_POSITION_MS = 5_000L
@@ -5434,6 +5517,24 @@ class MusicService :
         @Volatile
         var shutdownDeferred = kotlinx.coroutines.CompletableDeferred<Unit>().apply { complete(Unit) }
     }
+}
+
+internal enum class LockScreenControlAction {
+    SHUFFLE,
+    REPEAT,
+    LIKE,
+    RADIO,
+    ADD_TO_PLAYLIST,
+    CLOSE,
+}
+
+internal data class LockScreenControlSlot(
+    val action: LockScreenControlAction,
+    val primarySlot: Int,
+    val overflowSlot: Int? = null,
+) {
+    fun toSlotArray(): IntArray =
+        if (overflowSlot != null) intArrayOf(primarySlot, overflowSlot) else intArrayOf(primarySlot)
 }
 
 internal fun normalizationGainMb(

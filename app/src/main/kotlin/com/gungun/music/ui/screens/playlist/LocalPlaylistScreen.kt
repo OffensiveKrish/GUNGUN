@@ -153,6 +153,8 @@ import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDateTime
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @SuppressLint("RememberReturnType")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -844,6 +846,8 @@ fun LocalPlaylistScreen(
                     }
                 }
             },
+            modifier = Modifier.gungunAdaptiveTopBar(),
+            colors = gungunTopAppBarColors(),
         )
 
         SnackbarHost(

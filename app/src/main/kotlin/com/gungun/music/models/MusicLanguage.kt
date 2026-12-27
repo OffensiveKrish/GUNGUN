@@ -38,6 +38,37 @@ object MusicLanguages {
 
     private val SUPPORTED_CODES: Set<String> = SUPPORTED.map { it.code.lowercase() }.toSet()
 
+    /**
+     * Native YouTube Music `FEmusic_moods_and_genres_category` browse params.
+     * Each entry returns curated Songs, Playlists, Albums, and Artists in a
+     * single fast request without triggering `youtubei/v1/search` rate limits.
+     */
+    val BROWSE_PARAMS: Map<String, String> = mapOf(
+        "hi" to "ggMPOg1uX2ZvbzNJMzJwRkFT", // Hindi
+        "bn" to "ggMPOg1uX1ZEZzBvYUp0TGNI", // Bengali
+        "en" to "ggMPOg1uX1lLQkxHbHhWQUUy", // English (Pop)
+        "ta" to "ggMPOg1uX2p2emtjU3J3ZVFB", // Tamil
+        "te" to "ggMPOg1uX0syaEVmTXhSOVl6", // Telugu
+        "pa" to "ggMPOg1uX1ZKNkRodjF2YWxv", // Punjabi
+        "ml" to "ggMPOg1uX050dDRiSWN3R1ZN", // Malayalam
+        "kn" to "ggMPOg1uX29zOEp0MzY3djA5", // Kannada
+        "mr" to "ggMPOg1uX2Y4V2dyOWVRUHZm", // Marathi
+        "gu" to "ggMPOg1uX0RXaUs0U3dTcWtD", // Gujarati
+        "bho" to "ggMPOg1uX05iYWtoenBuUkZX", // Bhojpuri
+        "bgc" to "ggMPOg1uXzVTb3lITFZwQ2w1", // Haryanvi
+    )
+
+    /**
+     * Returns the 17 approved languages with the user's selected languages
+     * floated to the front while preserving order inside each group.
+     */
+    fun orderedForUser(selectedCodes: Set<String>): List<MusicLanguage> {
+        val clean = sanitize(selectedCodes)
+        if (clean.isEmpty()) return SUPPORTED
+        val (selected, others) = SUPPORTED.partition { it.code in clean }
+        return selected + others
+    }
+
     fun getByCode(code: String): MusicLanguage? =
         SUPPORTED.find { it.code.equals(code, ignoreCase = true) }
 

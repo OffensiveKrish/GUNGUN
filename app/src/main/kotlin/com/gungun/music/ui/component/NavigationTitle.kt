@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gungun.music.R
+import com.gungun.music.ui.theme.LocalGungunGlass
 
 @Composable
 fun NavigationTitle(
@@ -56,6 +57,7 @@ fun NavigationTitle(
     showNavigationArrows: Boolean = false,
 ) {
     val shouldShowViewAll = showViewAll ?: (onViewAllClick != null || onClick != null)
+    val glass = LocalGungunGlass.current
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -118,7 +120,8 @@ fun NavigationTitle(
                 Surface(
                     onClick = onPlayAllClick,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                    color = glass.pillSelectedColor,
+                    border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
                     modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -137,8 +140,8 @@ fun NavigationTitle(
                 Surface(
                     onClick = { onViewAllClick?.invoke() ?: onClick?.invoke() },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    color = glass.pillSurfaceColor,
+                    border = BorderStroke(1.dp, glass.glassBorderBrush),
                     modifier = Modifier.height(34.dp)
                 ) {
                     Box(
@@ -160,8 +163,8 @@ fun NavigationTitle(
                 Surface(
                     onClick = { onPrevClick?.invoke() },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                    color = glass.pillSurfaceColor,
+                    border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
                     modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -177,8 +180,8 @@ fun NavigationTitle(
                 Surface(
                     onClick = { onNextClick?.invoke() },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                    color = glass.pillSurfaceColor,
+                    border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
                     modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {

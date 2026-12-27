@@ -77,8 +77,11 @@ import com.gungun.music.constants.HideVideoSongsKey
 import com.gungun.music.constants.HideYoutubeShortsKey
 import com.gungun.music.constants.LanguageCodeToName
 import com.gungun.music.constants.LyricsProviderOrderKey
+import com.gungun.music.constants.MusicGenresKey
 import com.gungun.music.constants.MusicLanguagesKey
+import com.gungun.music.models.MusicGenres
 import com.gungun.music.models.MusicLanguages
+import com.gungun.music.ui.component.MultiSelectGenreDialog
 import com.gungun.music.ui.component.MultiSelectLanguageDialog
 import com.gungun.music.constants.ProxyEnabledKey
 import com.gungun.music.constants.ProxyPasswordKey
@@ -106,6 +109,8 @@ import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
 import java.net.Proxy
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +125,7 @@ fun ContentSettings(
     val (contentLanguage, onContentLanguageChange) = rememberPreference(key = ContentLanguageKey, defaultValue = "system")
     val (contentCountry, onContentCountryChange) = rememberPreference(key = ContentCountryKey, defaultValue = "system")
     val (musicLanguages, onMusicLanguagesChange) = rememberPreference(key = MusicLanguagesKey, defaultValue = emptySet())
+    val (musicGenres, onMusicGenresChange) = rememberPreference(key = MusicGenresKey, defaultValue = emptySet())
     val (hideExplicit, onHideExplicitChange) = rememberPreference(key = HideExplicitKey, defaultValue = false)
     val (hideVideoSongs, onHideVideoSongsChange) = rememberPreference(key = HideVideoSongsKey, defaultValue = false)
     val (hideYoutubeShorts, onHideYoutubeShortsChange) = rememberPreference(key = HideYoutubeShortsKey, defaultValue = false)
@@ -145,10 +151,10 @@ fun ContentSettings(
     val (quickPicks, onQuickPicksChange) = rememberEnumPreference(key = QuickPicksKey, defaultValue = QuickPicks.QUICK_PICKS)
     val (showWrappedCard, onShowWrappedCardChange) = rememberPreference(key = ShowWrappedCardKey, defaultValue = false)
     val (showMostStatsPlaylists, onShowMostStatsPlaylistsChange) =
-        rememberPreference(key = ShowMostStatsPlaylistsKey, defaultValue = true)
+        rememberPreference(key = ShowMostStatsPlaylistsKey, defaultValue = false)
     val (randomizeHomeOrder, onRandomizeHomeOrderChange) = rememberPreference(
         RandomizeHomeOrderKey,
-        defaultValue = true
+        defaultValue = false
     )
     val (addToPlaylistPosition, onAddToPlaylistPositionChange) = rememberEnumPreference(
         AddToPlaylistPositionKey,
@@ -321,11 +327,23 @@ fun ContentSettings(
         mutableStateOf(false)
     }
 
+    var showMusicGenresDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     if (showMusicLanguagesDialog) {
         MultiSelectLanguageDialog(
             selectedLanguages = MusicLanguages.sanitize(musicLanguages),
             onDismiss = { showMusicLanguagesDialog = false },
             onLanguagesSelected = { onMusicLanguagesChange(MusicLanguages.sanitize(it)) },
+        )
+    }
+
+    if (showMusicGenresDialog) {
+        MultiSelectGenreDialog(
+            selectedGenres = MusicGenres.sanitize(musicGenres),
+            onDismiss = { showMusicGenresDialog = false },
+            onGenresSelected = { onMusicGenresChange(MusicGenres.sanitize(it)) },
         )
     }
 
@@ -817,6 +835,20 @@ fun ContentSettings(
                     onClick = { showMusicLanguagesDialog = true }
                 ),
                 Material3SettingsItem(
+                    icon = painterResource(R.drawable.discover_tune),
+                    title = { Text(stringResource(R.string.music_genres)) },
+                    description = {
+                        Text(
+                            if (musicGenres.isEmpty()) stringResource(R.string.music_genres_empty)
+                            else MusicGenres.sanitize(musicGenres)
+                                .mapNotNull { MusicGenres.getById(it)?.label }
+                                .joinToString(", ")
+                                .ifBlank { stringResource(R.string.music_genres_empty) }
+                        )
+                    },
+                    onClick = { showMusicGenresDialog = true }
+                ),
+                Material3SettingsItem(
                     icon = painterResource(R.drawable.explicit),
                     title = { Text(stringResource(R.string.hide_explicit)) },
                     trailingContent = {
@@ -1144,6 +1176,8 @@ fun ContentSettings(
                     contentDescription = null,
                 )
             }
-        }
+        },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

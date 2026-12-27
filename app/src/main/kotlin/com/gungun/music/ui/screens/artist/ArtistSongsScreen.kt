@@ -57,6 +57,8 @@ import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.ArtistSongsViewModel
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -195,6 +197,8 @@ fun ArtistSongsScreen(
                     )
                 }
             },
+            modifier = Modifier.gungunAdaptiveTopBar(),
+            colors = gungunTopAppBarColors(),
         )
 
         HideOnScrollFAB(

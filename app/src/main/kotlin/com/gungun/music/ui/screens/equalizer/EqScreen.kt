@@ -50,6 +50,9 @@ import com.gungun.music.LocalPlayerAwareWindowInsets
 import com.gungun.music.R
 import com.gungun.music.eq.data.SavedEQProfile
 import timber.log.Timber
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
+import androidx.compose.ui.graphics.Color
 
 /**
  * EQ Screen - Manage and select EQ profiles
@@ -185,6 +188,7 @@ private fun EqScreenContent(
     onDeleteProfile: (String) -> Unit
 ) {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.equalizer_header)) },
@@ -230,7 +234,9 @@ private fun EqScreenContent(
                             )
                         }
                     }
-                }
+                },
+                modifier = Modifier.gungunAdaptiveTopBar(),
+                colors = gungunTopAppBarColors(),
             )
         }
     ) { paddingValues ->

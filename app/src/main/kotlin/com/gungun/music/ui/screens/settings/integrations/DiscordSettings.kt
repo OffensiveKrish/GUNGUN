@@ -114,6 +114,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -890,6 +892,8 @@ fun DiscordSettings(
                 )
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }
 

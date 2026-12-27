@@ -70,6 +70,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.gungun.music.ui.theme.DefaultThemeColor
+import com.gungun.music.ui.theme.LocalGungunGlass
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -113,7 +116,7 @@ fun Queue(
     modifier: Modifier = Modifier,
     background: Color,
     pureBlack: Boolean,
-    accentColor: Color = Color(0xFFA855F7),
+    accentColor: Color = DefaultThemeColor,
 ) {
     val haptic = LocalHapticFeedback.current
     val menuState = LocalMenuState.current
@@ -159,8 +162,15 @@ fun Queue(
     val snackbarHostState = remember { SnackbarHostState() }
     var dismissJob: Job? by remember { mutableStateOf(null) }
 
-    val chromeColor = if (pureBlack) Color.Black else Color(0xFF0A0D1C)
-    val chromeContentColor = Color.White
+    val glass = LocalGungunGlass.current
+    val baseScheme = MaterialTheme.colorScheme
+    val chromeColor =
+        when {
+            pureBlack -> Color.Black
+            glass.isDark -> lerp(baseScheme.surfaceContainer, background, 0.35f)
+            else -> baseScheme.surfaceContainerLow
+        }
+    val chromeContentColor = if (pureBlack) Color.White else baseScheme.onSurface
 
     BottomSheet(
         state = state,
@@ -258,19 +268,15 @@ fun Queue(
             }
         }
 
-        val darkQueueScheme =
-            MaterialTheme.colorScheme.copy(
+        val queueColorScheme =
+            baseScheme.copy(
                 background = background,
-                onBackground = Color.White,
                 surface = background,
-                onSurface = Color.White,
-                surfaceVariant = Color(0xFF14182D),
-                onSurfaceVariant = Color(0xFFB3B8D0),
-                surfaceContainer = background,
+                surfaceContainer = chromeColor,
                 primary = accentColor,
-                outlineVariant = Color.White.copy(alpha = 0.12f),
+                outlineVariant = if (glass.isDark || pureBlack) Color.White.copy(alpha = 0.14f) else baseScheme.outlineVariant,
             )
-        MaterialTheme(colorScheme = darkQueueScheme) {
+        MaterialTheme(colorScheme = queueColorScheme) {
         Box(
             modifier =
                 Modifier
@@ -694,11 +700,7 @@ fun Queue(
                     }
                 }
             }
-            if (pureBlack) {
-                HorizontalDivider()
-            } else {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-            }
+            HorizontalDivider(color = baseScheme.outlineVariant.copy(alpha = if (pureBlack) 0.35f else 0.50f))
         }
 
         val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()

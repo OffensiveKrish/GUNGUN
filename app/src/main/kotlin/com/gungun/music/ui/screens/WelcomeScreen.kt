@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -89,31 +90,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gungun.music.R
+import com.gungun.music.models.MusicGenres
 import com.gungun.music.models.MusicLanguages
+import com.gungun.music.ui.component.GenreVisualGrid
+import com.gungun.music.ui.component.LanguageVisualGrid
+import com.gungun.music.ui.theme.GungunAtmosphericBackdrop
+import com.gungun.music.ui.theme.LocalGungunGlass
+import com.gungun.music.ui.theme.complementaryThemeColor
+import com.gungun.music.ui.theme.gungunGlassSurface
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
 
-private val WelcomeCoral = Color(0xFFFF2D65)
-private val WelcomeSunset = Color(0xFFFF6E4E)
-private val WelcomePlum = Color(0xFF8B5CF6)
-private val WelcomeObsidian = Color(0xFF0A090F)
-private val WelcomeTextSecondary = Color(0xFFB9B5C7)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(
     initialLanguages: Set<String>,
-    onFinish: (selectedLanguages: Set<String>) -> Unit,
+    initialGenres: Set<String> = emptySet(),
+    onFinish: (selectedLanguages: Set<String>, selectedGenres: Set<String>) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalGungunGlass.current
+    val isDark = glass.isDark || colorScheme.surface.luminance() < 0.5f
+    val accentPrimary = colorScheme.primary
+    val accentSecondary = remember(accentPrimary) { complementaryThemeColor(accentPrimary) }
+    val ctaContentColor = if (accentPrimary.luminance() > 0.58f) Color.Black else Color.White
+
+    val pageCount = 4
+    val lastPageIndex = pageCount - 1
+    val pagerState = rememberPagerState(pageCount = { pageCount })
     val scope = rememberCoroutineScope()
     var selectedLanguages by remember(initialLanguages) {
         mutableStateOf(MusicLanguages.sanitize(initialLanguages))
+    }
+    var selectedGenres by remember(initialGenres) {
+        mutableStateOf(MusicGenres.sanitize(initialGenres))
     }
     val primaryCtaFocus = remember { FocusRequester() }
     var skipFocused by remember { mutableStateOf(false) }
@@ -127,7 +140,7 @@ fun WelcomeScreen(
         if (pagerState.currentPage > 0) {
             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
         } else {
-            onFinish(selectedLanguages)
+            onFinish(selectedLanguages, selectedGenres)
         }
     }
 
@@ -151,62 +164,43 @@ fun WelcomeScreen(
         label = "wavePhase",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF140D18),
-                        WelcomeObsidian,
-                        Color(0xFF060509),
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Follows the centralized system/selected Gungun theme automatically.
+        GungunAtmosphericBackdrop(
+            pureBlack = glass.pureBlack,
+            modifier = Modifier.matchParentSize(),
+        )
+
+        if (!glass.pureBlack) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val primaryCenter = Offset(
+                    x = size.width * (0.28f + 0.36f * drift),
+                    y = size.height * (0.22f + 0.08f * drift),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accentPrimary.copy(alpha = if (isDark) 0.22f else 0.14f), Color.Transparent),
+                        center = primaryCenter,
+                        radius = size.width * 0.78f,
                     ),
-                ),
-            ),
-    ) {
-        // Subtle drifting ambient aurora glows matching Gungun Music's coral + violet identity.
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val coralCenter = Offset(
-                x = size.width * (0.28f + 0.36f * drift),
-                y = size.height * (0.22f + 0.08f * drift),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(WelcomeCoral.copy(alpha = 0.24f), Color.Transparent),
-                    center = coralCenter,
+                    center = primaryCenter,
                     radius = size.width * 0.78f,
-                ),
-                center = coralCenter,
-                radius = size.width * 0.78f,
-            )
+                )
 
-            val orangeCenter = Offset(
-                x = size.width * (0.82f - 0.26f * drift),
-                y = size.height * (0.58f - 0.10f * drift),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(WelcomeSunset.copy(alpha = 0.15f), Color.Transparent),
-                    center = orangeCenter,
+                val companionCenter = Offset(
+                    x = size.width * (0.82f - 0.26f * drift),
+                    y = size.height * (0.58f - 0.10f * drift),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accentSecondary.copy(alpha = if (isDark) 0.16f else 0.11f), Color.Transparent),
+                        center = companionCenter,
+                        radius = size.width * 0.68f,
+                    ),
+                    center = companionCenter,
                     radius = size.width * 0.68f,
-                ),
-                center = orangeCenter,
-                radius = size.width * 0.68f,
-            )
-
-            val plumCenter = Offset(
-                x = size.width * 0.5f,
-                y = size.height * 0.92f,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(WelcomePlum.copy(alpha = 0.16f), Color.Transparent),
-                    center = plumCenter,
-                    radius = size.width * 0.85f,
-                ),
-                center = plumCenter,
-                radius = size.width * 0.85f,
-            )
+                )
+            }
         }
 
         Column(
@@ -214,10 +208,10 @@ fun WelcomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && pagerState.currentPage != 1) {
+                    if (event.type == KeyEventType.KeyDown && pagerState.currentPage !in 1..2) {
                         when (event.key) {
                             Key.DirectionRight -> {
-                                if (pagerState.currentPage < 2) {
+                                if (pagerState.currentPage < lastPageIndex) {
                                     scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                                     true
                                 } else {
@@ -244,7 +238,7 @@ fun WelcomeScreen(
                     ),
                 ),
         ) {
-            // Top bar: page progress pills + Skip (centered max-width for TV & tablet)
+            // Top bar: page progress pills + Skip
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -257,7 +251,7 @@ fun WelcomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    repeat(3) { index ->
+                    repeat(pageCount) { index ->
                         val active = pagerState.currentPage == index
                         val width by animateDpAsState(
                             targetValue = if (active) 28.dp else 8.dp,
@@ -265,7 +259,7 @@ fun WelcomeScreen(
                             label = "indicatorWidth",
                         )
                         val color by animateColorAsState(
-                            targetValue = if (active) WelcomeCoral else Color.White.copy(alpha = 0.24f),
+                            targetValue = if (active) accentPrimary else colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
                             animationSpec = tween(250),
                             label = "indicatorColor",
                         )
@@ -279,15 +273,15 @@ fun WelcomeScreen(
                     }
                 }
 
-                if (pagerState.currentPage < 2) {
+                if (pagerState.currentPage < lastPageIndex) {
                     TextButton(
-                        onClick = { onFinish(selectedLanguages) },
+                        onClick = { onFinish(selectedLanguages, selectedGenres) },
                         modifier = Modifier
                             .height(48.dp)
                             .onFocusChanged { skipFocused = it.isFocused }
                             .then(
                                 if (skipFocused) {
-                                    Modifier.border(1.5.dp, Color.White, CircleShape)
+                                    Modifier.border(1.5.dp, accentPrimary, CircleShape)
                                 } else {
                                     Modifier
                                 },
@@ -296,7 +290,7 @@ fun WelcomeScreen(
                         Text(
                             text = stringResource(R.string.welcome_skip),
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (skipFocused) Color.White else WelcomeTextSecondary,
+                            color = if (skipFocused) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
@@ -325,21 +319,38 @@ fun WelcomeScreen(
                         },
                 ) {
                     when (page) {
-                        0 -> WelcomeHeroPage(wavePhase = wavePhase)
+                        0 -> WelcomeHeroPage(
+                            wavePhase = wavePhase,
+                            accentPrimary = accentPrimary,
+                            accentSecondary = accentSecondary,
+                        )
                         1 -> WelcomeLanguagesPage(
                             selectedLanguages = selectedLanguages,
+                            accentPrimary = accentPrimary,
                             onToggleLanguage = { code ->
                                 selectedLanguages =
                                     if (code in selectedLanguages) selectedLanguages - code else selectedLanguages + code
                             },
                         )
-                        else -> WelcomeHighlightsPage()
+                        2 -> WelcomeGenresPage(
+                            selectedGenres = selectedGenres,
+                            accentPrimary = accentPrimary,
+                            onToggleGenre = { id ->
+                                selectedGenres =
+                                    if (id in selectedGenres) selectedGenres - id else selectedGenres + id
+                            },
+                        )
+                        else -> WelcomeHighlightsPage(
+                            accentPrimary = accentPrimary,
+                            accentSecondary = accentSecondary,
+                        )
                     }
                 }
             }
 
-            // Bottom primary CTA
-            val isLastPage = pagerState.currentPage == 2
+            // Bottom navigation row: optional Previous + primary Next / Get Started CTA
+            val isLastPage = pagerState.currentPage == lastPageIndex
+            val showPrevious = pagerState.currentPage > 0
             val interactionSource = remember { MutableInteractionSource() }
             val pressed by interactionSource.collectIsPressedAsState()
             val ctaScale by animateFloatAsState(
@@ -348,27 +359,51 @@ fun WelcomeScreen(
                 label = "welcomeCtaScale",
             )
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
                     .padding(top = 8.dp, bottom = 28.dp),
             ) {
+                if (showPrevious) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(54.dp)
+                            .clip(CircleShape)
+                            .background(glass.pillSurfaceColor)
+                            .border(1.dp, glass.glassBorderBrush, CircleShape)
+                            .clickable(role = Role.Button) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                }
+                            }
+                            .padding(horizontal = 22.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.welcome_previous),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                }
+
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
+                        .weight(1f)
+                        .height(54.dp)
                         .scale(ctaScale * (if (ctaFocused) 1.03f else 1f))
                         .clip(CircleShape)
                         .background(
-                            Brush.horizontalGradient(listOf(WelcomeCoral, WelcomeSunset)),
+                            Brush.horizontalGradient(listOf(accentPrimary, accentSecondary)),
                         )
                         .then(
                             if (ctaFocused) {
-                                Modifier.border(2.dp, Color.White, CircleShape)
+                                Modifier.border(2.dp, colorScheme.onSurface, CircleShape)
                             } else {
                                 Modifier
                             },
@@ -381,7 +416,7 @@ fun WelcomeScreen(
                             role = Role.Button,
                         ) {
                             if (isLastPage) {
-                                onFinish(selectedLanguages)
+                                onFinish(selectedLanguages, selectedGenres)
                             } else {
                                 scope.launch {
                                     pagerState.animateScrollToPage(pagerState.currentPage + 1)
@@ -406,12 +441,12 @@ fun WelcomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.2.sp,
                                 ),
-                                color = Color.White,
+                                color = ctaContentColor,
                             )
                             Icon(
                                 painter = painterResource(if (last) R.drawable.play else R.drawable.arrow_forward),
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = ctaContentColor,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -424,7 +459,14 @@ fun WelcomeScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WelcomeHeroPage(wavePhase: Float) {
+private fun WelcomeHeroPage(
+    wavePhase: Float,
+    accentPrimary: Color,
+    accentSecondary: Color,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalGungunGlass.current
+
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -435,262 +477,266 @@ private fun WelcomeHeroPage(wavePhase: Float) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp, vertical = 12.dp),
         ) {
-        // Brand emblem framed by softly pulsing soundwave bars
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(196.dp),
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val count = 17
-                val barW = 4.dp.toPx()
-                val gap = 6.dp.toPx()
-                val totalW = count * barW + (count - 1) * gap
-                val startX = (size.width - totalW) / 2f
-                val maxH = size.height * 0.56f
-                val cy = size.height / 2f
-                for (i in 0 until count) {
-                    val dist = abs(i - count / 2f) / (count / 2f)
-                    val env = (1f - dist * dist * 0.72f).coerceIn(0.24f, 1f)
-                    val pulse = 0.35f + 0.65f * (0.5f + 0.5f * sin((wavePhase + i * 0.52f).toDouble()).toFloat())
-                    val h = (maxH * env * pulse).coerceAtLeast(barW)
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                WelcomeCoral.copy(alpha = 0.28f),
-                                WelcomeSunset.copy(alpha = 0.20f),
+            // Original Gungun brand emblem framed by softly pulsing theme-colored soundwave bars
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(196.dp),
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val count = 17
+                    val barW = 4.dp.toPx()
+                    val gap = 6.dp.toPx()
+                    val totalW = count * barW + (count - 1) * gap
+                    val startX = (size.width - totalW) / 2f
+                    val maxH = size.height * 0.56f
+                    val cy = size.height / 2f
+                    for (i in 0 until count) {
+                        val dist = abs(i - count / 2f) / (count / 2f)
+                        val env = (1f - dist * dist * 0.72f).coerceIn(0.24f, 1f)
+                        val pulse = 0.35f + 0.65f * (0.5f + 0.5f * sin((wavePhase + i * 0.52f).toDouble()).toFloat())
+                        val h = (maxH * env * pulse).coerceAtLeast(barW)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    accentPrimary.copy(alpha = 0.32f),
+                                    accentSecondary.copy(alpha = 0.24f),
+                                ),
                             ),
+                            topLeft = Offset(startX + i * (barW + gap), cy - h / 2f),
+                            size = Size(barW, h),
+                            cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                        )
+                    }
+                }
+
+                val badgeShape = RoundedCornerShape(36.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(124.dp)
+                        .clip(badgeShape)
+                        .background(
+                            // Preserves the dark brand badge behind Gungun's original ribbon emblem.
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF2B131D), Color(0xFF130F17), Color(0xFF0E0B12)),
+                            ),
+                        )
+                        .border(
+                            width = 1.2.dp,
+                            brush = glass.glassBorderBrush,
+                            shape = badgeShape,
                         ),
-                        topLeft = Offset(startX + i * (barW + gap), cy - h / 2f),
-                        size = Size(barW, h),
-                        cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.gungun_music_symbol),
+                        contentDescription = stringResource(R.string.app_name),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(84.dp),
                     )
                 }
             }
 
-            val badgeShape = RoundedCornerShape(36.dp)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(124.dp)
-                    .clip(badgeShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color(0xFF2B131D), Color(0xFF130F17), Color(0xFF0E0B12)),
-                        ),
-                    )
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.linearGradient(
-                            listOf(
-                                WelcomeCoral.copy(alpha = 0.55f),
-                                Color.White.copy(alpha = 0.14f),
-                                WelcomeSunset.copy(alpha = 0.45f),
-                            ),
-                        ),
-                        shape = badgeShape,
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Text(
+                text = stringResource(R.string.welcome_eyebrow),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = accentPrimary,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = stringResource(R.string.welcome_brand_title),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 36.sp,
+                    lineHeight = 42.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.8).sp,
+                    brush = Brush.horizontalGradient(
+                        listOf(colorScheme.onBackground, accentPrimary),
                     ),
+                ),
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = stringResource(R.string.welcome_tagline),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Image(
-                    painter = painterResource(R.drawable.gungun_music_symbol),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(84.dp),
-                )
+                listOf(
+                    R.string.welcome_chip_ad_free,
+                    R.string.welcome_chip_lyrics,
+                    R.string.welcome_chip_offline,
+                    R.string.welcome_chip_languages,
+                ).forEach { labelRes ->
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = colorScheme.onSurface,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(glass.pillSurfaceColor)
+                            .border(1.dp, glass.glassBorderSubtleBrush, CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
             }
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Text(
-            text = stringResource(R.string.welcome_eyebrow),
-            style = MaterialTheme.typography.labelLarge.copy(
-                letterSpacing = 1.6.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = WelcomeSunset,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = stringResource(R.string.welcome_brand_title),
-            style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 36.sp,
-                lineHeight = 42.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.8).sp,
-                brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFFFD6E0), Color(0xFFFFC1B0))),
-            ),
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = stringResource(R.string.welcome_tagline),
-            style = MaterialTheme.typography.bodyLarge,
-            color = WelcomeTextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            listOf(
-                R.string.welcome_chip_ad_free,
-                R.string.welcome_chip_lyrics,
-                R.string.welcome_chip_offline,
-                R.string.welcome_chip_languages,
-            ).forEach { labelRes ->
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White.copy(alpha = 0.88f),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                )
-            }
-        }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomeLanguagesPage(
     selectedLanguages: Set<String>,
+    accentPrimary: Color,
     onToggleLanguage: (String) -> Unit,
 ) {
-    val languages = remember { MusicLanguages.SUPPORTED }
-
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
             modifier = Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
         ) {
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(WelcomeCoral.copy(alpha = 0.16f))
-                .border(1.dp, WelcomeCoral.copy(alpha = 0.35f), RoundedCornerShape(20.dp)),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.music_note),
-                contentDescription = null,
-                tint = WelcomeCoral,
-                modifier = Modifier.size(30.dp),
+            Text(
+                text = stringResource(R.string.welcome_languages_title),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                ),
+                color = colorScheme.onBackground,
             )
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-        Text(
-            text = stringResource(R.string.welcome_languages_title),
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 26.sp,
-                lineHeight = 32.sp,
-            ),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = stringResource(R.string.welcome_languages_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = WelcomeTextSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            languages.forEach { lang ->
-                val isSelected = lang.code in selectedLanguages
-                var pillFocused by remember { mutableStateOf(false) }
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) WelcomeCoral.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
-                    animationSpec = tween(180),
-                    label = "langBg",
-                )
-                val borderColor by animateColorAsState(
-                    targetValue = when {
-                        pillFocused -> Color.White
-                        isSelected -> WelcomeCoral.copy(alpha = 0.85f)
-                        else -> Color.White.copy(alpha = 0.12f)
-                    },
-                    animationSpec = tween(180),
-                    label = "langBorder",
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.welcome_languages_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .height(48.dp)
-                        .scale(if (pillFocused) 1.05f else 1f)
-                        .clip(CircleShape)
-                        .background(bgColor)
-                        .border(if (pillFocused) 2.dp else 1.dp, borderColor, CircleShape)
-                        .onFocusChanged { pillFocused = it.isFocused }
-                        .clickable { onToggleLanguage(lang.code) }
-                        .padding(horizontal = 16.dp),
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            painter = painterResource(R.drawable.check),
-                            contentDescription = null,
-                            tint = WelcomeSunset,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                )
+                if (selectedLanguages.isNotEmpty()) {
                     Text(
-                        text = lang.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
+                        text = stringResource(R.string.personalization_selected_count, selectedLanguages.size),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentPrimary,
                         maxLines = 1,
                     )
-                    if (lang.nativeName != lang.name) {
-                        Text(
-                            text = lang.nativeName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) Color.White.copy(alpha = 0.86f) else WelcomeTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
-        }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            LanguageVisualGrid(
+                selectedLanguages = selectedLanguages,
+                onToggleLanguage = onToggleLanguage,
+                columns = 3,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun WelcomeHighlightsPage() {
+private fun WelcomeGenresPage(
+    selectedGenres: Set<String>,
+    accentPrimary: Color,
+    onToggleGenre: (String) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.welcome_genres_title),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                ),
+                color = colorScheme.onBackground,
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.welcome_genres_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                )
+                if (selectedGenres.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.personalization_selected_count, selectedGenres.size),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentPrimary,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            GenreVisualGrid(
+                selectedGenres = selectedGenres,
+                onToggleGenre = onToggleGenre,
+                columns = 2,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun WelcomeHighlightsPage(
+    accentPrimary: Color,
+    accentSecondary: Color,
+) {
+    val colorScheme = MaterialTheme.colorScheme
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -717,7 +763,7 @@ private fun WelcomeHighlightsPage() {
                     fontSize = 26.sp,
                     lineHeight = 32.sp,
                 ),
-                color = Color.White,
+                color = colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
 
@@ -726,7 +772,7 @@ private fun WelcomeHighlightsPage() {
             Text(
                 text = stringResource(R.string.welcome_features_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = WelcomeTextSecondary,
+                color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
 
@@ -735,19 +781,19 @@ private fun WelcomeHighlightsPage() {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WelcomeFeatureCard(
                     icon = R.drawable.graphic_eq,
-                    accent = WelcomeCoral,
+                    accent = accentPrimary,
                     title = stringResource(R.string.welcome_feature_beats_title),
                     subtitle = stringResource(R.string.welcome_feature_beats_desc),
                 )
                 WelcomeFeatureCard(
                     icon = R.drawable.queue_music,
-                    accent = WelcomeSunset,
+                    accent = accentSecondary,
                     title = stringResource(R.string.welcome_feature_offline_title),
                     subtitle = stringResource(R.string.welcome_feature_offline_desc),
                 )
                 WelcomeFeatureCard(
                     icon = R.drawable.trending_up,
-                    accent = WelcomePlum,
+                    accent = colorScheme.tertiary,
                     title = stringResource(R.string.welcome_feature_recap_title),
                     subtitle = stringResource(R.string.welcome_feature_recap_desc),
                 )
@@ -763,15 +809,13 @@ private fun WelcomeFeatureCard(
     title: String,
     subtitle: String,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .gungunGlassSurface(shape = RoundedCornerShape(20.dp))
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Box(
@@ -779,7 +823,7 @@ private fun WelcomeFeatureCard(
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(accent.copy(alpha = 0.18f)),
+                .background(accent.copy(alpha = 0.16f)),
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -792,13 +836,13 @@ private fun WelcomeFeatureCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
+                color = colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = WelcomeTextSecondary,
+                color = colorScheme.onSurfaceVariant,
             )
         }
     }

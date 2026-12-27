@@ -107,6 +107,8 @@ import com.gungun.music.viewmodels.OnlinePlaylistViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -469,6 +471,8 @@ fun OnlinePlaylistScreen(
                     }
                 }
             },
+            modifier = Modifier.gungunAdaptiveTopBar(),
+            colors = gungunTopAppBarColors(),
         )
 
         SnackbarHost(

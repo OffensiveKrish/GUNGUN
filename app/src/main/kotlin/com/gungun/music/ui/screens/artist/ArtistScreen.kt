@@ -118,6 +118,8 @@ import com.gungun.music.ui.menu.AlbumMenu
 import com.gungun.music.ui.menu.SongMenu
 import com.gungun.music.ui.menu.YouTubeAlbumMenu
 import com.gungun.music.ui.menu.YouTubeArtistMenu
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 import com.gungun.music.ui.menu.YouTubePlaylistMenu
 import com.gungun.music.ui.menu.YouTubeSongMenu
 import com.gungun.music.ui.utils.backToMain
@@ -1055,11 +1057,12 @@ fun ArtistScreen(
                 )
             }
         },
+        modifier = if (transparentAppBar) Modifier else Modifier.gungunAdaptiveTopBar(),
         colors =
             if (transparentAppBar) {
                 TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             } else {
-                TopAppBarDefaults.topAppBarColors()
+                gungunTopAppBarColors()
             },
     )
 }

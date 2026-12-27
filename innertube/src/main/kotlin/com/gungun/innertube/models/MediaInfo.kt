@@ -1,5 +1,11 @@
 package com.gungun.innertube.models
 
+data class TrackReleaseMetadata(
+    val videoId: String,
+    val dateText: String? = null,
+    val descriptionText: String? = null,
+)
+
 data class MediaInfo(
     val videoId: String,
     val title: String? = null,

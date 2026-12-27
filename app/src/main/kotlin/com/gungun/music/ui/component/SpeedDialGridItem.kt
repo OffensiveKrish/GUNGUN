@@ -1,6 +1,8 @@
 ﻿package com.gungun.music.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,15 +21,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.gungun.innertube.models.ArtistItem
 import com.gungun.innertube.models.SongItem
 import com.gungun.innertube.models.YTItem
 import com.gungun.music.R
-import com.gungun.music.constants.ThumbnailCornerRadius
 import com.gungun.music.ui.utils.resize
 
 @Composable
@@ -38,78 +47,114 @@ fun SpeedDialGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
 ) {
+    val isArtist = item is ArtistItem
+    val itemShape = if (isArtist) CircleShape else RoundedCornerShape(14.dp)
+    val context = LocalContext.current
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f) // Square aspect ratio
-            .clip(RoundedCornerShape(ThumbnailCornerRadius))
+            .aspectRatio(1f)
+            .clip(itemShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.09f),
+                shape = itemShape,
+            ),
     ) {
-        // Thumbnail
-        ItemThumbnail(
-            thumbnailUrl = item.thumbnail?.resize(200, 200),
-            isActive = isActive,
-            isPlaying = isPlaying,
-            shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
-            modifier = Modifier.fillMaxSize()
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(item.thumbnail?.resize(400, 400))
+                .crossfade(true)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .build(),
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
         )
 
-        // Gradient Overlay for Text Readability and Icon Contrast
+        // Soft bottom-only scrim keeps artwork vibrant while maintaining crisp title legibility
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.4f), // Top scrim for icon visibility on bright covers
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.6f),
-                            Color.Black.copy(alpha = 0.9f)
-                        )
-                    )
-                )
+                        0.45f to Color.Transparent,
+                        0.76f to Color.Black.copy(alpha = 0.56f),
+                        1.0f to Color.Black.copy(alpha = 0.86f),
+                    ),
+                ),
         )
 
-        // Title and Chevron
+        PlayingIndicatorBox(
+            isActive = isActive,
+            playWhenReady = isPlaying,
+            color = Color.White,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    color = Color.Black.copy(alpha = ActiveBoxAlpha),
+                    shape = itemShape,
+                ),
+        )
+
         Row(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(8.dp) // Reduced padding for tighter layout
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(
+                    start = if (isArtist) 20.dp else 9.dp,
+                    end = if (isArtist) 20.dp else 9.dp,
+                    top = 4.dp,
+                    bottom = if (isArtist) 16.dp else 8.dp,
+                ),
+            horizontalArrangement = if (isArtist) Arrangement.Center else Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleSmall, // Smaller, punchier font
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = if (isArtist) 11.sp else 12.5.sp,
+                    lineHeight = if (isArtist) 13.sp else 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                modifier = if (isArtist) Modifier else Modifier.weight(1f),
             )
-            
-            // Navigation Chevron for browsable items (Album, Playlist, Artist)
-            if (item !is SongItem) {
+
+            if (item !is SongItem && !isArtist) {
                 Icon(
                     painter = painterResource(R.drawable.navigate_next),
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    tint = Color.White.copy(alpha = 0.88f),
+                    modifier = Modifier.size(16.dp),
                 )
+            }
         }
-    }
-        // Pinned Icon
+
         if (isPinned) {
-            Icon(
-                painter = painterResource(R.drawable.ic_push_pin),
-                contentDescription = null,
-                tint = Color.White,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(16.dp)
-            )
+                    .padding(7.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f)),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_push_pin),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
         }
-
-
     }
 }

@@ -18,17 +18,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -77,6 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.SavedStateHandle
 import com.gungun.music.LocalNavController
 import com.gungun.music.ui.theme.BrandAccentRose
+import com.gungun.music.ui.theme.LocalGungunGlass
 import com.gungun.innertube.models.WatchEndpoint
 import com.gungun.innertube.utils.YouTubeUrlParser
 import com.gungun.music.LocalDatabase
@@ -85,16 +89,15 @@ import com.gungun.music.LocalPlayerAwareWindowInsets
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.PauseSearchHistoryKey
-import com.gungun.music.constants.SearchSource
-import com.gungun.music.constants.SearchSourceKey
 import com.gungun.music.db.entities.SearchHistory
 import com.gungun.music.playback.queues.YouTubeQueue
-import com.gungun.music.ui.component.HideOnScrollFAB
+import com.gungun.music.ui.component.DefaultDialog
 import com.gungun.music.utils.SearchRoutes
-import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,7 +114,6 @@ fun SearchScreen(
     val playerConnection = LocalPlayerConnection.current
     val isPlayerExpanded = LocalIsPlayerExpanded.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val lazyListState = rememberLazyListState()
     var isHandlingScrollToTop by remember { mutableStateOf(false) }
 
     val scrollToTopCount by savedStateHandle.getStateFlow("scrollToTopCount", 0).collectAsStateWithLifecycle(initialValue = 0)
@@ -149,7 +151,6 @@ fun SearchScreen(
         }
     }
 
-    var searchSource by rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue())
     }
@@ -161,6 +162,7 @@ fun SearchScreen(
         }
 
         focusManager.clearFocus()
+        keyboardController?.hide()
 
         when (val parsedUrl = YouTubeUrlParser.parse(searchQuery)) {
             is YouTubeUrlParser.ParsedUrl.Video -> {
@@ -200,6 +202,38 @@ fun SearchScreen(
     val context = LocalContext.current
     var isListening by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showClearSearchHistoryDialog by remember { mutableStateOf(false) }
+    val searchHistoryList by remember(database) {
+        database.searchHistory()
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    if (showClearSearchHistoryDialog) {
+        DefaultDialog(
+            onDismiss = { showClearSearchHistoryDialog = false },
+            content = {
+                Text(
+                    text = stringResource(R.string.clear_search_history_confirm),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                )
+            },
+            buttons = {
+                TextButton(onClick = { showClearSearchHistoryDialog = false }) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        showClearSearchHistoryDialog = false
+                        database.query {
+                            clearSearchHistory()
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
 
     val voiceSearchLauncher =
         rememberLauncherForActivityResult(
@@ -357,6 +391,7 @@ fun SearchScreen(
     val onSearch: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
 
     val onSearchFromSuggestion: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
+    val glass = LocalGungunGlass.current
 
     Scaffold(
         topBar = {
@@ -368,7 +403,12 @@ fun SearchScreen(
                                 .fillMaxWidth()
                                 .height(44.dp)
                                 .background(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                                    brush = glass.glassElevatedBrush,
+                                    shape = RoundedCornerShape(22.dp),
+                                )
+                                .border(
+                                    width = 0.85.dp,
+                                    brush = glass.glassBorderBrush,
                                     shape = RoundedCornerShape(22.dp),
                                 )
                                 .padding(horizontal = 14.dp),
@@ -398,12 +438,7 @@ fun SearchScreen(
                                             if (isListening) {
                                                 stringResource(R.string.speak_now)
                                             } else {
-                                                stringResource(
-                                                    when (searchSource) {
-                                                        SearchSource.LOCAL -> R.string.search_library
-                                                        SearchSource.ONLINE -> R.string.search_music
-                                                    },
-                                                )
+                                                stringResource(R.string.search_music)
                                             },
                                         style =
                                             TextStyle(
@@ -470,8 +505,13 @@ fun SearchScreen(
                                         if (isListening) {
                                             BrandAccentRose
                                         } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+                                            glass.pillSurfaceColor
                                         },
+                                    shape = CircleShape,
+                                )
+                                .border(
+                                    width = 0.85.dp,
+                                    brush = glass.glassBorderSubtleBrush,
                                     shape = CircleShape,
                                 ),
                     ) {
@@ -483,69 +523,83 @@ fun SearchScreen(
                         )
                     }
 
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(6.dp))
 
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = stringResource(R.string.more_options),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                    IconButton(
+                        onClick = {
+                            if (isListening) stopListening()
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            navController.navigate("recognition") {
+                                launchSingleTop = true
+                            }
+                        },
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .background(
+                                    color = glass.pillSurfaceColor,
+                                    shape = CircleShape,
+                                )
+                                .border(
+                                    width = 0.85.dp,
+                                    brush = glass.glassBorderSubtleBrush,
+                                    shape = CircleShape,
+                                ),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.graphic_eq),
+                            contentDescription = stringResource(R.string.recognize_music),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
 
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (searchSource == SearchSource.ONLINE) {
-                                            stringResource(R.string.search_library)
-                                        } else {
-                                            stringResource(R.string.search_music)
-                                        },
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter =
-                                            painterResource(
-                                                if (searchSource == SearchSource.ONLINE) {
-                                                    R.drawable.library_music
-                                                } else {
-                                                    R.drawable.language
-                                                },
-                                            ),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    searchSource =
-                                        if (searchSource == SearchSource.ONLINE) {
-                                            SearchSource.LOCAL
-                                        } else {
-                                            SearchSource.ONLINE
-                                        }
-                                    showMenu = false
-                                },
-                            )
+                    if (searchHistoryList.isNotEmpty()) {
+                        Spacer(Modifier.width(4.dp))
+
+                        Box {
+                            IconButton(
+                                onClick = { showMenu = true },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = stringResource(R.string.more_options),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(stringResource(R.string.clear_search_history))
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.delete_history),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        showClearSearchHistoryDialog = true
+                                    },
+                                )
+                            }
                         }
                     }
 
                     Spacer(Modifier.width(4.dp))
                 },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                    ),
+                colors = gungunTopAppBarColors(),
+                modifier = Modifier.gungunAdaptiveTopBar(),
             )
         },
-        containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background,
+        containerColor = if (pureBlack) Color.Black else Color.Transparent,
     ) { paddingValues ->
         Box(
             modifier =
@@ -553,30 +607,12 @@ fun SearchScreen(
                     .padding(top = paddingValues.calculateTopPadding())
                     .fillMaxSize(),
         ) {
-            when (searchSource) {
-                SearchSource.LOCAL -> {
-                    LocalSearchScreen(
-                        query = query.text,
-                        onDismiss = { navController.navigateUp() },
-                        pureBlack = pureBlack,
-                    )
-                }
-
-                SearchSource.ONLINE -> {
-                    OnlineSearchScreen(
-                        query = query.text,
-                        onQueryChange = { query = it },
-                        onSearch = onSearchFromSuggestion,
-                        onDismiss = { /* Don't dismiss when searching from suggestions */ },
-                        pureBlack = pureBlack,
-                    )
-                }
-            }
-
-            HideOnScrollFAB(
-                lazyListState = lazyListState,
-                icon = R.drawable.graphic_eq,
-                onClick = { navController.navigate("recognition") },
+            OnlineSearchScreen(
+                query = query.text,
+                onQueryChange = { query = it },
+                onSearch = onSearchFromSuggestion,
+                onDismiss = { /* Don't dismiss when searching from suggestions */ },
+                pureBlack = pureBlack,
             )
         }
     }

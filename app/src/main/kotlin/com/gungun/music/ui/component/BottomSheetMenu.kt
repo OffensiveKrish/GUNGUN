@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gungun.music.ui.theme.LocalGungunGlass
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 
@@ -125,6 +126,9 @@ fun BottomSheetMenu(
 ) {
     val focusManager = LocalFocusManager.current
     val sheetState = rememberMaterialBottomSheetState(initialValue = SheetValue.Hidden)
+    val glass = LocalGungunGlass.current
+    val effectiveContainerColor =
+        if (background == MaterialTheme.colorScheme.surface) glass.menuSurfaceColor else background
 
     AnimatedBottomSheet(
         isVisible = state.isVisible,
@@ -133,7 +137,7 @@ fun BottomSheetMenu(
             state.isVisible = false
         },
         sheetState = sheetState,
-        containerColor = background,
+        containerColor = effectiveContainerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = {
             Box(

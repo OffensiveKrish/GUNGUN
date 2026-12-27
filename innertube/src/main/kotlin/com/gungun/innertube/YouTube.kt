@@ -5,6 +5,7 @@ import com.gungun.innertube.models.AlbumItem
 import com.gungun.innertube.models.Artist
 import com.gungun.innertube.models.ArtistItem
 import com.gungun.innertube.models.BrowseEndpoint
+import com.gungun.innertube.models.TrackReleaseMetadata
 import com.gungun.innertube.models.EpisodeItem
 import com.gungun.innertube.models.GridRenderer
 import com.gungun.innertube.models.MediaInfo
@@ -133,6 +134,9 @@ object YouTube {
         }
 
     fun extractionTransport(): InnerTube.ExtractionTransport = innerTube.extractionTransport()
+
+    suspend fun getTrackReleaseMetadata(videoId: String): Result<TrackReleaseMetadata> =
+        innerTube.getTrackReleaseMetadata(videoId)
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
         runCatching {
@@ -1943,7 +1947,7 @@ object YouTube {
                     .browse(
                         client = WEB_REMIX,
                         browseId = "FEmusic_charts",
-                        params = "ggMGCgQIgAQ%3D",
+                        params = "ggMGCgQIgAQ=",
                         continuation = continuation,
                     ).body<BrowseResponse>()
 
@@ -1975,10 +1979,14 @@ object YouTube {
                                     when {
                                         item.musicResponsiveListItemRenderer != null -> {
                                             convertToChartItem(item.musicResponsiveListItemRenderer)
+                                                ?: LibraryPage.fromMusicResponsiveListItemRenderer(item.musicResponsiveListItemRenderer)
+                                                ?: RelatedPage.fromMusicResponsiveListItemRenderer(item.musicResponsiveListItemRenderer)
                                         }
 
                                         item.musicTwoRowItemRenderer != null -> {
                                             convertMusicTwoRowItem(item.musicTwoRowItemRenderer)
+                                                ?: LibraryPage.fromMusicTwoRowItemRenderer(item.musicTwoRowItemRenderer)
+                                                ?: RelatedPage.fromMusicTwoRowItemRenderer(item.musicTwoRowItemRenderer)
                                         }
 
                                         else -> {
@@ -1987,6 +1995,33 @@ object YouTube {
                                     }
                                 }.filterNotNull()
 
+                        if (items.isNotEmpty()) {
+                            sections.add(
+                                ChartsPage.ChartSection(
+                                    title = title,
+                                    items = items,
+                                    chartType = determineChartType(title),
+                                ),
+                            )
+                        }
+                    }
+
+                    content.musicShelfRenderer?.let { renderer ->
+                        val title =
+                            renderer.title
+                                ?.runs
+                                ?.firstOrNull()
+                                ?.text
+                                ?: return@let
+                        val items =
+                            renderer.contents
+                                ?.mapNotNull { item ->
+                                    item.musicResponsiveListItemRenderer?.let { resp ->
+                                        convertToChartItem(resp)
+                                            ?: LibraryPage.fromMusicResponsiveListItemRenderer(resp)
+                                            ?: RelatedPage.fromMusicResponsiveListItemRenderer(resp)
+                                    }
+                                }.orEmpty()
                         if (items.isNotEmpty()) {
                             sections.add(
                                 ChartsPage.ChartSection(
@@ -2011,8 +2046,10 @@ object YouTube {
                         val items =
                             renderer.items
                                 .mapNotNull { item ->
-                                    item.musicTwoRowItemRenderer?.let { renderer ->
-                                        convertMusicTwoRowItem(renderer)
+                                    item.musicTwoRowItemRenderer?.let { twoRow ->
+                                        convertMusicTwoRowItem(twoRow)
+                                            ?: LibraryPage.fromMusicTwoRowItemRenderer(twoRow)
+                                            ?: RelatedPage.fromMusicTwoRowItemRenderer(twoRow)
                                     }
                                 }.filterNotNull()
 
@@ -2097,7 +2134,8 @@ object YouTube {
                 }
 
                 else -> {
-                    null
+                    LibraryPage.fromMusicResponsiveListItemRenderer(renderer)
+                        ?: RelatedPage.fromMusicResponsiveListItemRenderer(renderer)
                 }
             }
         } catch (e: Exception) {
@@ -2164,7 +2202,8 @@ object YouTube {
                 }
 
                 else -> {
-                    null
+                    LibraryPage.fromMusicTwoRowItemRenderer(renderer)
+                        ?: RelatedPage.fromMusicTwoRowItemRenderer(renderer)
                 }
             }
         } catch (e: Exception) {

@@ -64,6 +64,9 @@ import com.gungun.music.utils.SearchRoutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
+import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,6 +150,7 @@ fun RecognitionHistoryScreen(navController: NavController) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recognition_history)) },
@@ -171,6 +175,8 @@ fun RecognitionHistoryScreen(navController: NavController) {
                         }
                     }
                 },
+                modifier = Modifier.gungunAdaptiveTopBar(),
+                colors = gungunTopAppBarColors(),
             )
         },
     ) { paddingValues ->

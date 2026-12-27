@@ -97,6 +97,8 @@ import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.CachePlaylistViewModel
 import java.time.LocalDateTime
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -462,7 +464,9 @@ fun CachePlaylistScreen(
                         )
                     }
                 }
-            }
+            },
+            modifier = Modifier.gungunAdaptiveTopBar(),
+            colors = gungunTopAppBarColors(),
         )
     }
 }

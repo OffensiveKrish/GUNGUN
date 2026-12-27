@@ -20,6 +20,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import com.gungun.music.LocalPlayerAwareWindowInsets
 import com.gungun.music.R
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
+import androidx.compose.ui.graphics.Color
 
 /**
  * EQ Wizard - Device Setup Flow
@@ -63,6 +66,7 @@ private fun WizardScreenContent(
     onNavigateBack: () -> Unit
 ) {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
@@ -78,9 +82,8 @@ private fun WizardScreenContent(
                         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors = gungunTopAppBarColors(),
+                modifier = Modifier.gungunAdaptiveTopBar(),
             )
         }
     ) { paddingValues ->

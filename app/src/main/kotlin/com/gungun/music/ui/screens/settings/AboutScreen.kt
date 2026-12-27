@@ -102,6 +102,8 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 private data class Contributor(
     val name: String,
@@ -885,7 +887,9 @@ fun AboutScreen(
                     contentDescription = stringResource(R.string.cd_back),
                 )
             }
-        }
+        },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 
     Box(Modifier.fillMaxSize()) {

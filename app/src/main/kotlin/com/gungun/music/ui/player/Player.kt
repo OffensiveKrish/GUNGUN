@@ -23,6 +23,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -101,6 +102,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -147,6 +150,7 @@ import com.gungun.music.LocalDatabase
 import com.gungun.music.LocalPlayerConnection
 import com.gungun.music.R
 import com.gungun.music.constants.DarkModeKey
+import com.gungun.music.constants.DynamicThemeKey
 import com.gungun.music.constants.HidePlayerThumbnailKey
 import com.gungun.music.constants.HideStatusBarOnFullscreenKey
 import com.gungun.music.constants.KeepScreenOn
@@ -177,8 +181,12 @@ import com.gungun.music.ui.component.rememberBottomSheetState
 import com.gungun.music.ui.menu.LyricsMenu
 import com.gungun.music.ui.menu.PlayerMenu
 import com.gungun.music.ui.screens.settings.DarkMode
+import com.gungun.music.ui.theme.LocalGungunGlass
+import com.gungun.music.ui.theme.LocalGungunThemeSeed
+import com.gungun.music.ui.theme.LocalReducedMotion
 import com.gungun.music.ui.theme.PlayerColorExtractor
 import com.gungun.music.ui.theme.PlayerSliderColors
+import com.gungun.music.ui.theme.complementaryThemeColor
 import com.gungun.music.ui.utils.ShowMediaInfo
 import com.gungun.music.ui.utils.ShowOffsetDialog
 import com.gungun.music.utils.makeTimeString
@@ -229,6 +237,7 @@ fun BottomSheetPlayer(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.DEFAULT,
     )
+    val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -241,13 +250,21 @@ fun BottomSheetPlayer(
     val isKeepScreenOn by rememberPreference(KeepScreenOn, false)
     val keepScreenOn = isPlaying && isKeepScreenOn
 
-    DisposableEffect(playerBackground, state.isExpanded, useDarkTheme, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
+    val useBlackBackground =
+        remember(isSystemInDarkTheme, darkTheme, pureBlack) {
+            val dark =
+                if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
+            dark && pureBlack
+        }
+    val isLightPlayer = !useDarkTheme && !useBlackBackground
+
+    DisposableEffect(playerBackground, state.isExpanded, useDarkTheme, isLightPlayer, keepScreenOn, isFullScreen, hideStatusBarOnFullscreen) {
         val window = (context as? android.app.Activity)?.window
         if (window != null) {
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
 
             if (state.isExpanded) {
-                insetsController.isAppearanceLightStatusBars = false
+                insetsController.isAppearanceLightStatusBars = isLightPlayer
 
                 if (isFullScreen && hideStatusBarOnFullscreen) {
                     insetsController.hide(WindowInsetsCompat.Type.statusBars())
@@ -281,13 +298,6 @@ fun BottomSheetPlayer(
     BackHandler(enabled = state.isExpanded) {
         state.collapseSoft()
     }
-
-    val useBlackBackground =
-        remember(isSystemInDarkTheme, darkTheme, pureBlack) {
-            val useDarkTheme =
-                if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
-            useDarkTheme && pureBlack
-        }
 
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
@@ -365,124 +375,54 @@ fun BottomSheetPlayer(
     // Track when we last manually set position to avoid Cast overwriting it
     var lastManualSeekTime by remember { mutableLongStateOf(0L) }
 
-    var gradientColors by remember {
-        mutableStateOf<List<Color>>(emptyList())
-    }
-    val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
-
     if (!canSkipNext && automix.isNotEmpty()) {
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
-    val fallbackSeedColor = Color(0xFF8B5CF6)
-    val fallbackColor = fallbackSeedColor.toArgb()
+    // Derive all player accents from the single centralized GungunTheme so the
+    // full-screen player, mini-player, queue, and app screens always stay in sync.
+    val colorScheme = MaterialTheme.colorScheme
+    val glass = LocalGungunGlass.current
+    val themeSeed = LocalGungunThemeSeed.current
+    val reducedMotion = LocalReducedMotion.current
+    val accentAnimSpec = if (reducedMotion) snap<Color>() else tween<Color>(durationMillis = 520)
 
-    LaunchedEffect(mediaMetadata?.id, mediaMetadata?.thumbnailUrl) {
-        val currentMetadata = mediaMetadata
-        val thumbUrl = currentMetadata?.thumbnailUrl
-        if (currentMetadata != null && !thumbUrl.isNullOrBlank()) {
-            val cacheKey = "${currentMetadata.id}|$thumbUrl"
-            val cachedColors = gradientColorsCache[cacheKey]
-            if (cachedColors != null) {
-                gradientColors = cachedColors
-                return@LaunchedEffect
-            }
-            withContext(Dispatchers.IO) {
-                val request =
-                    ImageRequest
-                        .Builder(context)
-                        .data(thumbUrl)
-                        .size(100, 100)
-                        .allowHardware(false)
-                        .memoryCacheKey("gradient_${currentMetadata.id}")
-                        .build()
-
-                val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
-                val bitmap = result?.image?.toBitmap()
-                if (bitmap != null) {
-                    val palette =
-                        withContext(Dispatchers.Default) {
-                            Palette
-                                .from(bitmap)
-                                .maximumColorCount(8)
-                                .resizeBitmapArea(100 * 100)
-                                .generate()
-                        }
-                    val extractedColors =
-                        PlayerColorExtractor.extractGradientColors(
-                            palette = palette,
-                            fallbackColor = fallbackColor,
-                        )
-                    val vibrantSwatch =
-                        palette.vibrantSwatch
-                            ?: palette.lightVibrantSwatch
-                            ?: palette.darkVibrantSwatch
-                            ?: palette.dominantSwatch
-                    val accentSeed = vibrantSwatch?.rgb?.let(::Color) ?: fallbackSeedColor
-                    val enrichedColors =
-                        if (extractedColors.isNotEmpty()) {
-                            extractedColors + accentSeed
-                        } else {
-                            listOf(accentSeed)
-                        }
-                    gradientColorsCache[cacheKey] = enrichedColors
-                    withContext(Dispatchers.Main) { gradientColors = enrichedColors }
-                } else {
-                    withContext(Dispatchers.Main) { gradientColors = emptyList() }
-                }
-            }
+    val rawAccentPrimary = remember(themeSeed, colorScheme.primary) {
+        colorScheme.primary
+    }
+    val rawAccentSecondary = remember(themeSeed, rawAccentPrimary) {
+        complementaryThemeColor(rawAccentPrimary)
+    }
+    val rawAccentDeep = remember(rawAccentPrimary, isLightPlayer) {
+        if (isLightPlayer) {
+            lerp(rawAccentPrimary, colorScheme.primaryContainer, 0.35f)
         } else {
-            gradientColors = emptyList()
+            val hsv = PlayerColorExtractor.rgbToHsv(rawAccentPrimary)
+            PlayerColorExtractor.hsvToColor(
+                hue = hsv[0],
+                sat = (hsv[1] * 1.10f).coerceIn(0.45f, 0.90f),
+                value = (hsv[2] * 0.72f).coerceIn(0.36f, 0.78f),
+            )
         }
     }
-
-    val rawAccentPrimary =
-        remember(gradientColors) {
-            val candidate = gradientColors.lastOrNull() ?: fallbackSeedColor
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(candidate.toArgb(), hsv)
-            if (hsv[1] < 0.22f) {
-                fallbackSeedColor
-            } else {
-                hsv[1] = hsv[1].coerceIn(0.48f, 0.88f)
-                hsv[2] = hsv[2].coerceIn(0.72f, 0.96f)
-                Color(android.graphics.Color.HSVToColor(hsv))
-            }
-        }
-    val rawAccentSecondary =
-        remember(rawAccentPrimary) {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(rawAccentPrimary.toArgb(), hsv)
-            hsv[0] = (hsv[0] + 32f) % 360f
-            hsv[1] = hsv[1].coerceIn(0.50f, 0.90f)
-            hsv[2] = hsv[2].coerceIn(0.72f, 0.98f)
-            Color(android.graphics.Color.HSVToColor(hsv))
-        }
-    val rawAccentDeep =
-        remember(rawAccentPrimary) {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(rawAccentPrimary.toArgb(), hsv)
-            hsv[1] = (hsv[1] * 1.12f).coerceIn(0.45f, 0.92f)
-            hsv[2] = (hsv[2] * 0.72f).coerceIn(0.38f, 0.78f)
-            Color(android.graphics.Color.HSVToColor(hsv))
-        }
     val accentPrimary by animateColorAsState(
         targetValue = rawAccentPrimary,
-        animationSpec = tween(durationMillis = 550),
+        animationSpec = accentAnimSpec,
         label = "accentPrimary",
     )
     val accentSecondary by animateColorAsState(
         targetValue = rawAccentSecondary,
-        animationSpec = tween(durationMillis = 550),
+        animationSpec = accentAnimSpec,
         label = "accentSecondary",
     )
     val accentDeep by animateColorAsState(
         targetValue = rawAccentDeep,
-        animationSpec = tween(durationMillis = 550),
+        animationSpec = accentAnimSpec,
         label = "accentDeep",
     )
-    val textPrimary = Color.White
-    val textSecondary = Color(0xFFB8BDD6)
+    val textPrimary = if (isLightPlayer) colorScheme.onBackground else Color.White
+    val textSecondary = if (isLightPlayer) colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.76f)
+    val playIconTint = if (accentSecondary.luminance() > 0.58f) Color.Black else Color.White
 
     val sleepTimerEnabled =
         remember(
@@ -690,7 +630,11 @@ fun BottomSheetPlayer(
         )
 
     val bottomSheetBackgroundColor =
-        if (useBlackBackground) Color.Black else Color(0xFF060814)
+        when {
+            useBlackBackground -> Color.Black
+            isLightPlayer -> colorScheme.background
+            else -> lerp(colorScheme.background, glass.timePalette.skyStart, 0.24f)
+        }
 
     val openPlayerMenu: () -> Unit = {
         val currentMeta = mediaMetadata
@@ -746,7 +690,12 @@ fun BottomSheetPlayer(
                                     .fillMaxSize()
                                     .alpha(backgroundAlpha),
                         ) {
-                            if (thumbnailUrl != null) {
+                            val showBlurredArtwork =
+                                thumbnailUrl != null && (
+                                    playerBackground == PlayerBackgroundStyle.BLUR ||
+                                        (playerBackground == PlayerBackgroundStyle.DEFAULT && enableDynamicTheme)
+                                    )
+                            if (showBlurredArtwork) {
                                 AsyncImage(
                                     model =
                                         ImageRequest
@@ -760,7 +709,7 @@ fun BottomSheetPlayer(
                                     modifier =
                                         Modifier
                                             .fillMaxSize()
-                                            .alpha(0.28f)
+                                            .alpha(if (playerBackground == PlayerBackgroundStyle.BLUR) 0.42f else 0.22f)
                                             .blur(80.dp),
                                 )
                             }
@@ -770,11 +719,19 @@ fun BottomSheetPlayer(
                                         .fillMaxSize()
                                         .background(
                                             Brush.verticalGradient(
-                                                colors = listOf(
-                                                    accentDeep.copy(alpha = 0.42f),
-                                                    Color(0xFF070A17).copy(alpha = 0.78f),
-                                                    Color(0xFF020308).copy(alpha = 0.96f),
-                                                ),
+                                                colors = if (isLightPlayer) {
+                                                    listOf(
+                                                        colorScheme.primaryContainer.copy(alpha = 0.50f),
+                                                        colorScheme.background.copy(alpha = 0.84f),
+                                                        colorScheme.background.copy(alpha = 0.96f),
+                                                    )
+                                                } else {
+                                                    listOf(
+                                                        accentDeep.copy(alpha = 0.42f),
+                                                        lerp(colorScheme.background, glass.timePalette.skyStart, 0.28f).copy(alpha = 0.80f),
+                                                        lerp(colorScheme.background, Color.Black, 0.35f).copy(alpha = 0.96f),
+                                                    )
+                                                },
                                             ),
                                         ),
                             )
@@ -892,7 +849,7 @@ fun BottomSheetPlayer(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(Color(0xFF141017)),
+                                                .background(colorScheme.surfaceContainerHigh),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Image(
@@ -1159,7 +1116,7 @@ fun BottomSheetPlayer(
                                             ambientColor = accentPrimary,
                                             spotColor = accentPrimary,
                                         )
-                                        .background(Color.White, CircleShape),
+                                        .background(if (isLightPlayer) accentPrimary else Color.White, CircleShape),
                             )
                         },
                         track = { trackState ->
@@ -1177,7 +1134,7 @@ fun BottomSheetPlayer(
                                         .fillMaxWidth()
                                         .height(4.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.16f)),
+                                        .background(textPrimary.copy(alpha = 0.16f)),
                             ) {
                                 Box(
                                     modifier =
@@ -1424,7 +1381,7 @@ fun BottomSheetPlayer(
                                     },
                                 ),
                             contentDescription = playActionLabel,
-                            tint = Color.White,
+                            tint = playIconTint,
                             modifier = Modifier.size(34.dp),
                         )
                     }
@@ -1585,7 +1542,7 @@ fun BottomSheetPlayer(
                                     isLandscape = true,
                                     accentColor = accentPrimary,
                                     accentSecondaryColor = accentSecondary,
-                                    textColorOverride = Color.White,
+                                    textColorOverride = textPrimary,
                                 )
                             }
                         }
@@ -1600,7 +1557,7 @@ fun BottomSheetPlayer(
                     ) {
                         if (!isFullScreen) {
                             PlayerTopHeader(
-                                textColor = Color.White,
+                                textColor = textPrimary,
                                 onCollapse = { state.collapseSoft() },
                             )
                         }
@@ -1630,7 +1587,7 @@ fun BottomSheetPlayer(
                 ) {
                     if (!isFullScreen) {
                         PlayerTopHeader(
-                            textColor = Color.White,
+                            textColor = textPrimary,
                             onCollapse = { state.collapseSoft() },
                         )
                     }
@@ -1656,7 +1613,7 @@ fun BottomSheetPlayer(
                                     isPlayerExpanded = isExpandedProvider,
                                     accentColor = accentPrimary,
                                     accentSecondaryColor = accentSecondary,
-                                    textColorOverride = Color.White,
+                                    textColorOverride = textPrimary,
                                 )
                             }
                         }
@@ -1675,9 +1632,9 @@ fun BottomSheetPlayer(
         Queue(
             state = queueSheetState,
             playerBottomSheetState = state,
-            background = if (useBlackBackground) Color.Black else Color(0xFF060814),
+            background = bottomSheetBackgroundColor,
             pureBlack = useBlackBackground,
-            accentColor = accentSecondary,
+            accentColor = accentPrimary,
         )
     }
 }
@@ -1798,7 +1755,7 @@ fun InlineLyricsView(
                 Text(
                     text = stringResource(R.string.lyrics_not_found),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }

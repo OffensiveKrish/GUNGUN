@@ -19,8 +19,8 @@ sealed class Screens(
 ) {
     object Home : Screens(
         titleId = R.string.home,
-        iconIdInactive = R.drawable.home_outlined,
-        iconIdActive = R.drawable.home_filled,
+        iconIdInactive = R.drawable.ic_nav_home_outlined,
+        iconIdActive = R.drawable.ic_nav_home_filled,
         route = "home"
     )
 
@@ -33,8 +33,8 @@ sealed class Screens(
 
     object Library : Screens(
         titleId = R.string.filter_library,
-        iconIdInactive = R.drawable.library_music_outlined,
-        iconIdActive = R.drawable.library_music_filled,
+        iconIdInactive = R.drawable.ic_nav_library_wave,
+        iconIdActive = R.drawable.ic_nav_library_wave_filled,
         route = "library"
     )
 

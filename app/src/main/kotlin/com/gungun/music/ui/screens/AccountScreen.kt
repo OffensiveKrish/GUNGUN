@@ -68,6 +68,8 @@ import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.utils.rememberEnumPreference
 import com.gungun.music.viewmodels.AccountContentType
 import com.gungun.music.viewmodels.AccountViewModel
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -363,6 +365,8 @@ fun AccountScreen(
                 )
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }
 

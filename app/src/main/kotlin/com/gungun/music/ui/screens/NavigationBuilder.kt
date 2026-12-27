@@ -31,6 +31,7 @@ import com.gungun.music.ui.screens.artist.ArtistScreen
 import com.gungun.music.ui.screens.artist.ArtistSongsScreen
 import com.gungun.music.ui.screens.equalizer.EqScreen
 import com.gungun.music.ui.screens.equalizer.wizard.WizardScreen
+import com.gungun.music.ui.screens.library.FollowedArtistsScreen
 import com.gungun.music.ui.screens.library.LibraryScreen
 import com.gungun.music.ui.screens.playlist.AutoPlaylistScreen
 import com.gungun.music.ui.screens.playlist.CachePlaylistScreen
@@ -120,8 +121,23 @@ fun NavGraphBuilder.navigationBuilder(
         NewReleaseScreen(navController)
     }
 
+    composable("trending_now") {
+        TrendingNowScreen(navController)
+    }
+
     composable("charts_screen") {
         ChartsScreen(navController)
+    }
+
+    composable("followed_artists") {
+        FollowedArtistsScreen(navController)
+    }
+
+    composable(
+        route = "discover/{category}",
+        arguments = listOf(navArgument("category") { type = NavType.StringType }),
+    ) {
+        DiscoverCategoryScreen(navController)
     }
 
     composable(
@@ -319,7 +335,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(
-        route = "youtube_browse/{browseId}?params={params}",
+        route = "youtube_browse/{browseId}?params={params}&title={title}&query={query}",
         arguments =
             listOf(
                 navArgument("browseId") {
@@ -329,6 +345,16 @@ fun NavGraphBuilder.navigationBuilder(
                 navArgument("params") {
                     type = NavType.StringType
                     nullable = true
+                },
+                navArgument("title") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("query") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 },
             ),
     ) {

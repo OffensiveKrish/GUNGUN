@@ -95,6 +95,8 @@ import com.gungun.music.ui.utils.resize
 import com.gungun.music.utils.makeTimeString
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.AlbumViewModel
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -609,5 +611,7 @@ fun AlbumScreen(
                 }
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

@@ -20,10 +20,12 @@ import com.gungun.music.constants.ArtistSortType
 import com.gungun.music.constants.HideExplicitKey
 import com.gungun.music.constants.HideVideoSongsKey
 import com.gungun.music.constants.HideYoutubeShortsKey
+import com.gungun.music.constants.MyTopFilter
 import com.gungun.music.constants.PlaylistSortType
 import com.gungun.music.constants.SongSortType
 import com.gungun.music.constants.TopSize
 import com.gungun.music.db.MusicDatabase
+import com.gungun.music.db.entities.PodcastEntity
 import com.gungun.music.extensions.filterExplicit
 import com.gungun.music.extensions.filterExplicitAlbums
 import com.gungun.music.extensions.filterVideoSongs
@@ -110,8 +112,11 @@ constructor(
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             _isRefreshing.value = true
-            syncUtils.performFullSyncSuspend()
-            _isRefreshing.value = false
+            try {
+                syncUtils.performFullSyncSuspend()
+            } finally {
+                _isRefreshing.value = false
+            }
         }
     }
 
@@ -141,10 +146,43 @@ constructor(
             ) { librarySongs, playlistSongs ->
                 (librarySongs + playlistSongs)
                     .distinctBy { it.id }
+                    .filterNot { it.song.isEpisode }
                     .filterExplicit(hideExplicit)
                     .filterVideoSongs(hideVideoSongs)
             }
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val podcasts =
+        database
+            .subscribedPodcasts()
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList<PodcastEntity>())
+    val savedEpisodes =
+        database
+            .savedPodcastEpisodes(SongSortType.CREATE_DATE, true)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val downloadedEpisodes =
+        database
+            .downloadedPodcastEpisodes(SongSortType.CREATE_DATE, true)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val downloadedSongIds = context.dataStore.data
+        .map { Triple(it[HideExplicitKey] ?: false, it[HideVideoSongsKey] ?: false, it[HideYoutubeShortsKey] ?: false) }
+        .distinctUntilChanged()
+        .flatMapLatest { (hideExplicit, hideVideoSongs, _) ->
+            database.downloadedSongs(SongSortType.CREATE_DATE, true)
+                .map { list ->
+                    list.filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+                        .map { it.id }
+                        .toSet()
+                }
+        }.stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+    val hasSufficientTopHistory =
+        database
+            .mostPlayedSongs(
+                fromTimeStamp = MyTopFilter.ALL_TIME.toLocalDateTime(),
+                limit = 3,
+            ).map { it.size >= 3 }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Lazily, false)
     var playlists = context.dataStore.data
         .map { it[HideYoutubeShortsKey] ?: false }
         .distinctUntilChanged()

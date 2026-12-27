@@ -62,7 +62,7 @@ constructor(
     val indexChips = MutableStateFlow(0)
     private val showMostStatsPlaylists =
         context.dataStore.data
-            .map { it[ShowMostStatsPlaylistsKey] ?: true }
+            .map { it[ShowMostStatsPlaylistsKey] ?: false }
             .distinctUntilChanged()
 
     val mostPlayedSongsStats =
@@ -246,7 +246,7 @@ constructor(
                 val nowEpochMillis = System.currentTimeMillis()
                 val preferences = context.dataStore.data.first()
                 val hideVideoSongs = preferences[HideVideoSongsKey] ?: false
-                val shouldShowMostStatsPlaylists = preferences[ShowMostStatsPlaylistsKey] ?: true
+                val shouldShowMostStatsPlaylists = preferences[ShowMostStatsPlaylistsKey] ?: false
 
                 if (!shouldShowMostStatsPlaylists) {
                     clearMostPlaylists()

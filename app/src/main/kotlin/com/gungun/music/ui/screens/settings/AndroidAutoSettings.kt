@@ -59,6 +59,8 @@ import kotlinx.coroutines.flow.map
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 enum class AndroidAutoSection(val id: String) {
     LIKED("liked"),
@@ -380,5 +382,7 @@ fun AndroidAutoSettings(
                 )
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

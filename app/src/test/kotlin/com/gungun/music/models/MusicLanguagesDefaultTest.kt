@@ -73,4 +73,19 @@ class MusicLanguagesDefaultTest {
         assertEquals(setOf("ur", "pa"), MusicLanguages.defaultForRegion("PK", "ur"))
         assertEquals(setOf("en"), MusicLanguages.defaultForRegion("JP", "ja"))
     }
+
+    @Test
+    fun orderedForUserFloatsSelectedLanguagesAndKeepsAll17Approved() {
+        val ordered = MusicLanguages.orderedForUser(setOf("bn", "pa", "ko"))
+        assertEquals(17, ordered.size)
+        assertEquals(listOf("bn", "pa"), ordered.take(2).map { it.code })
+        assertEquals(expectedOrderedLanguages.map { it.code }.toSet(), ordered.map { it.code }.toSet())
+    }
+
+    @Test
+    fun browseParamsOnlyReferenceApprovedLanguages() {
+        val approved = expectedOrderedLanguages.map { it.code }.toSet()
+        assert(MusicLanguages.BROWSE_PARAMS.isNotEmpty())
+        assert(MusicLanguages.BROWSE_PARAMS.keys.all { it in approved })
+    }
 }

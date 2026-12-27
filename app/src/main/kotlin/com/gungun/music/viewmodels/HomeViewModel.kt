@@ -12,8 +12,11 @@ import com.gungun.innertube.YouTube
 import com.gungun.innertube.models.AlbumItem
 import com.gungun.innertube.models.Artist
 import com.gungun.innertube.models.ArtistItem
+import com.gungun.innertube.models.EpisodeItem
 import com.gungun.innertube.models.PlaylistItem
+import com.gungun.innertube.models.PodcastItem
 import com.gungun.innertube.models.SongItem
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.combine
 import com.gungun.innertube.models.WatchEndpoint
 import com.gungun.innertube.models.YouTubeLocale
@@ -22,9 +25,12 @@ import com.gungun.innertube.models.YTItem
 import com.gungun.innertube.models.filterExplicit
 import com.gungun.innertube.models.filterVideoSongs
 import com.gungun.innertube.models.filterYoutubeShorts
+import com.gungun.innertube.pages.ChartsPage
 import com.gungun.innertube.pages.ExplorePage
 import com.gungun.innertube.pages.HomePage
+import com.gungun.innertube.pages.MoodAndGenres
 import com.gungun.innertube.utils.completed
+import com.gungun.music.models.RadioStationSpec
 import com.gungun.music.constants.AccountNameKey
 import com.gungun.music.constants.AppLanguageKey
 import com.gungun.music.constants.ContentCountryKey
@@ -35,9 +41,17 @@ import com.gungun.music.constants.HideVideoSongsKey
 import com.gungun.music.constants.HideYoutubeShortsKey
 import com.gungun.music.constants.InnerTubeCookieKey
 import com.gungun.music.constants.LanguageCodeToName
+import com.gungun.music.constants.MusicGenresKey
 import com.gungun.music.constants.MusicLanguagesKey
 import com.gungun.music.constants.SYSTEM_DEFAULT
+import com.gungun.music.models.DiscoverySectionsRepository
+import com.gungun.music.models.HomeGenreMoodCard
+import com.gungun.music.models.HomePersonalization
+import com.gungun.music.models.MusicGenres
 import com.gungun.music.models.MusicLanguages
+import com.gungun.music.models.NewReleasesRepository
+import com.gungun.music.models.TrendingRepository
+import com.gungun.music.playback.queues.Queue
 import kotlinx.coroutines.Job
 import com.gungun.music.constants.QuickPicks
 import com.gungun.music.constants.QuickPicksKey
@@ -115,6 +129,9 @@ class HomeViewModel @Inject constructor(
     val wrappedManager: WrappedManager,
     private val wrappedAudioService: WrappedAudioService,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val trendingRepository: TrendingRepository,
+    private val newReleasesRepository: NewReleasesRepository,
+    private val discoverySectionsRepository: DiscoverySectionsRepository,
 ) : ViewModel() {
     val isRefreshing = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
@@ -157,19 +174,89 @@ class HomeViewModel @Inject constructor(
     val explorePage = MutableStateFlow<ExplorePage?>(null)
     val communityPlaylists = MutableStateFlow<List<CommunityPlaylistItem>?>(null)
     val selectedChip = MutableStateFlow<HomePage.Chip?>(null)
+    val chipLanguageSections = MutableStateFlow<List<HomePage.Section>>(emptyList())
+    private val chipLanguageCache = ConcurrentHashMap<String, List<HomePage.Section>>()
+    private val chipGeneration = AtomicLong(0L)
     val selectedMusicLanguages = MutableStateFlow<Set<String>>(emptySet())
+    val selectedMusicGenres = MutableStateFlow<Set<String>>(emptySet())
+    val genreFeedSections = MutableStateFlow<List<HomePage.Section>>(emptyList())
     val languageFeedSections = MutableStateFlow<List<HomePage.Section>>(emptyList())
+
+    // Ordered Home Discovery Sections 1..10 (strictly typed & personalized)
+    val trendingSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val newReleaseSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val topChartCollections = MutableStateFlow<List<PlaylistItem>>(emptyList())
+    val topPlaylists = MutableStateFlow<List<PlaylistItem>>(emptyList())
+    val homePodcastShows = MutableStateFlow<List<YTItem>>(emptyList())
+    val homeTopArtists = MutableStateFlow<List<ArtistItem>>(emptyList())
+    val homeRadioStations = MutableStateFlow<List<RadioStationSpec>>(emptyList())
+    val homeTopAlbums = MutableStateFlow<List<AlbumItem>>(emptyList())
+    val homeMoodsAndGenres = MutableStateFlow<List<MoodAndGenres.Item>>(emptyList())
+    val homeGenreMoodCards = MutableStateFlow<List<HomeGenreMoodCard>>(emptyList())
+
+    private data class HomeDiscoveryBundle(
+        val chartSongs: List<SongItem>,
+        val apiTrendingSongs: List<SongItem>,
+        val apiNewReleaseSongs: List<SongItem>,
+        val apiChartCollections: List<PlaylistItem>,
+        val apiPlaylists: List<PlaylistItem>,
+        val apiPodcasts: List<YTItem>,
+        val apiArtists: List<ArtistItem>,
+        val apiAlbums: List<AlbumItem>,
+        val fetchedAtMs: Long = System.currentTimeMillis(),
+    )
+
+    @Volatile private var cachedDefaultLanguages: Set<String> = MusicLanguages.defaultForRegion("IN", "en")
+    @Volatile private var rawBrowseTrendingSongs: List<SongItem> = emptyList()
+    @Volatile private var rawBrowseNewReleaseSongs: List<SongItem> = emptyList()
+    @Volatile private var rawBrowseChartCollections: List<PlaylistItem> = emptyList()
+    @Volatile private var rawBrowsePlaylists: List<PlaylistItem> = emptyList()
+    @Volatile private var rawBrowseArtists: List<ArtistItem> = emptyList()
+    @Volatile private var rawBrowseAlbums: List<AlbumItem> = emptyList()
+    @Volatile private var rawApiChartSongs: List<SongItem> = emptyList()
+    @Volatile private var rawApiTrendingSongs: List<SongItem> = emptyList()
+    @Volatile private var rawApiNewReleaseSongs: List<SongItem> = emptyList()
+    @Volatile private var rawNewReleaseContinuations: List<NewReleasesRepository.ContinuationToken> = emptyList()
+    @Volatile private var rawApiChartCollections: List<PlaylistItem> = emptyList()
+    @Volatile private var rawApiPlaylists: List<PlaylistItem> = emptyList()
+    @Volatile private var rawApiPodcasts: List<YTItem> = emptyList()
+    @Volatile private var rawApiArtists: List<ArtistItem> = emptyList()
+    @Volatile private var rawApiAlbums: List<AlbumItem> = emptyList()
+    @Volatile private var rawPreferredArtists: List<ArtistItem> = emptyList()
+    @Volatile private var rawEnrichedRadioStations: Map<String, RadioStationSpec> = emptyMap()
+    private val browseDiscoveryGeneration = AtomicLong(0L)
+    private var browseDiscoveryJob: Job? = null
+    private val discoveryBundleCache = ConcurrentHashMap<String, HomeDiscoveryBundle>()
+    @Volatile private var lastTrendingRefreshMs: Long = 0L
+    @Volatile private var lastNewReleasesRefreshMs: Long = 0L
+
+    private companion object {
+        const val TRENDING_REFRESH_INTERVAL_MS = 10 * 60 * 1000L
+    }
+
     val isLanguageFeedLoading = MutableStateFlow(false)
     val languageFeedFailed = MutableStateFlow(false)
     private var languageFeedJob: Job? = null
     private val languageFeedGeneration = AtomicLong(0L)
+    private var genreFeedJob: Job? = null
+    private val genreFeedGeneration = AtomicLong(0L)
+    private val genreFeedCache = ConcurrentHashMap<String, List<HomePage.Section>>()
     @Volatile
     private var lastLoadedLanguageSet: Set<String>? = null
+    @Volatile
+    private var lastLoadedGenreKey: String? = null
+    private var rawExploreMoods: List<com.gungun.innertube.pages.MoodAndGenres.Item>? = null
+    @Volatile private var rawCatalogMoodCategories: List<MoodAndGenres> = emptyList()
+    @Volatile private var cachedHideExplicit: Boolean = false
+    @Volatile private var cachedHideYoutubeShorts: Boolean = false
+    private val moodCatalogCache = ConcurrentHashMap<String, List<MoodAndGenres>>()
+    private val genreMoodPlaylistsCache = ConcurrentHashMap<String, List<PlaylistItem>>()
     private val previousHomePage = MutableStateFlow<HomePage?>(null)
 
-    // Official API data for podcast sections
+    // Official API data for podcast sections + public trending fallback when signed out
     val savedPodcastShows = MutableStateFlow<List<com.gungun.innertube.models.PodcastItem>>(emptyList())
     val episodesForLater = MutableStateFlow<List<SongItem>>(emptyList())
+    val trendingPodcasts = MutableStateFlow<List<YTItem>>(emptyList())
 
     val allLocalItems = MutableStateFlow<List<LocalItem>>(emptyList())
     val allYtItems = MutableStateFlow<List<YTItem>>(emptyList())
@@ -184,52 +271,59 @@ class HomeViewModel @Inject constructor(
             keepListening,
             quickPicks,
             homePage,
-        ) { pinned, keepListening, quick, home ->
-            buildSpeedDialItems(
-                pinned = pinned.map { it.toYTItem() },
-                keepListening =
-                    keepListening.orEmpty().mapNotNull { item ->
-                        when (item) {
-                            is Song ->
-                                SongItem(
-                                    id = item.id,
-                                    title = item.title,
-                                    artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                    thumbnail = item.thumbnailUrl ?: "",
-                                )
+            recentlyPlayed,
+        ) { pinned, keepListening, quick, home, recent ->
+            val raw =
+                buildSpeedDialItems(
+                    pinned = pinned.map { it.toYTItem() },
+                    keepListening =
+                        keepListening.orEmpty().mapNotNull { item ->
+                            when (item) {
+                                is Song ->
+                                    SongItem(
+                                        id = item.id,
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        thumbnail = item.thumbnailUrl ?: "",
+                                    )
 
-                            is Album ->
-                                AlbumItem(
-                                    browseId = item.id,
-                                    playlistId = item.album.playlistId ?: "",
-                                    title = item.title,
-                                    artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                    year = item.album.year,
-                                    thumbnail = item.thumbnailUrl ?: "",
-                                )
+                                is Album ->
+                                    AlbumItem(
+                                        browseId = item.id,
+                                        playlistId = item.album.playlistId ?: "",
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        year = item.album.year,
+                                        thumbnail = item.thumbnailUrl ?: "",
+                                    )
 
-                            is com.gungun.music.db.entities.Artist ->
-                                ArtistItem(
-                                    id = item.id,
-                                    title = item.title,
-                                    thumbnail = item.thumbnailUrl,
-                                    shuffleEndpoint = null,
-                                    radioEndpoint = null,
-                                )
+                                is com.gungun.music.db.entities.Artist ->
+                                    ArtistItem(
+                                        id = item.id,
+                                        title = item.title,
+                                        thumbnail = item.thumbnailUrl,
+                                        shuffleEndpoint = null,
+                                        radioEndpoint = null,
+                                    )
 
-                            else -> null
-                        }
-                    },
-                quickPicks =
-                    quick.orEmpty().map { song ->
-                        SongItem(
-                            id = song.id,
-                            title = song.title,
-                            artists = song.artists.map { Artist(name = it.name, id = it.id) },
-                            thumbnail = song.thumbnailUrl ?: "",
-                        )
-                    },
-                home = home?.sections.orEmpty().flatMap { it.items },
+                                else -> null
+                            }
+                        },
+                    quickPicks =
+                        quick.orEmpty().map { song ->
+                            SongItem(
+                                id = song.id,
+                                title = song.title,
+                                artists = song.artists.map { Artist(name = it.name, id = it.id) },
+                                thumbnail = song.thumbnailUrl ?: "",
+                            )
+                        },
+                    home = home?.sections.orEmpty().flatMap { it.items },
+                )
+            HomePersonalization.excludeUnpinnedRecent(
+                speedDialItems = raw,
+                pinnedIds = pinned.map { it.id }.toSet(),
+                recentIds = recent.map { it.id }.toSet(),
             )
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -502,16 +596,20 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun load() {
         isLoading.value = true
-        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+        syncYouTubeLocaleFromPrefs()
+        val prefs = context.dataStore.data.first()
+        val hideExplicit = prefs[HideExplicitKey] ?: false
+        val hideVideoSongs = prefs[HideVideoSongsKey] ?: false
+        val hideYoutubeShorts = prefs[HideYoutubeShortsKey] ?: false
+        val initialLanguages = MusicLanguages.sanitize(prefs[MusicLanguagesKey] ?: emptySet())
+        val initialGenres = MusicGenres.sanitize(prefs[MusicGenresKey] ?: emptySet())
+        selectedMusicLanguages.value = initialLanguages
+        selectedMusicGenres.value = initialGenres
+        com.gungun.music.jiosaavn.SaavnService.preferredLanguages = initialLanguages.toList()
         val fromTimeStamp = LocalDateTime.now().minusWeeks(2)
 
-        // Phase 1: Load essential sections in parallel — local DB (fast) + YouTube home page.
-        // isLoading is set to false as soon as all Phase 1 tasks complete so the UI appears quickly.
+        // Phase 1: Fast local DB reads complete in <50ms so the UI and personalized Radio appear immediately.
         coroutineScope {
-            launch(Dispatchers.IO) { getQuickPicks() }
-
             launch(Dispatchers.IO) {
                 forgottenFavorites.value = database.forgottenFavorites().first()
                     .filterVideoSongs(hideVideoSongs).shuffled().take(20)
@@ -528,27 +626,19 @@ class HomeViewModel @Inject constructor(
             }
 
             launch(Dispatchers.IO) {
-                YouTube.home().onSuccess { page ->
-                    homeLoadFailed.value = false
-                    homePage.value = page.copy(
-                        sections = page.sections.mapNotNull { section ->
-                            val filtered = section.items
-                                .filterOutNulls()
-                                .filterExplicit(hideExplicit)
-                                .filterVideoSongs(hideVideoSongs)
-                                .filterYoutubeShorts(hideYoutubeShorts)
-                            if (filtered.isEmpty()) null else section.copy(items = filtered)
-                        }
-                    )
-                }.onFailure {
-                    homeLoadFailed.value = true
-                    reportException(it)
-                }
-            }
-
-            if (YouTube.cookie != null) {
-                launch(Dispatchers.IO) { loadAccountInfo() }
-                launch(Dispatchers.IO) { loadAccountPlaylists() }
+                val monthAgo = LocalDateTime.now().minusMonths(1)
+                rawPreferredArtists = database.mostPlayedArtists(monthAgo, limit = 10).first()
+                    .filter { it.artist.isYouTubeArtist && it.artist.name.isNotBlank() && !it.artist.thumbnailUrl.isNullOrBlank() }
+                    .map { artist ->
+                        ArtistItem(
+                            id = artist.id,
+                            title = artist.artist.name,
+                            thumbnail = artist.artist.thumbnailUrl,
+                            shuffleEndpoint = null,
+                            radioEndpoint = null,
+                        )
+                    }
+                publishDiscoverySections()
             }
         }
 
@@ -556,20 +646,59 @@ class HomeViewModel @Inject constructor(
             .filter { it is Song || it is Album }
         isLoading.value = false
 
-        // Phase 2: Heavy multi-request operations — run in background without blocking the UI.
-        viewModelScope.launch(Dispatchers.IO) { getDailyDiscover() }
+        // Phase 2: Fire discovery Sections 1-7, language/genre feeds, and YouTube home/quick-picks
+        // concurrently so personalized Sections 1-7 never wait on YouTube.home() or related().
+        val hasExplicitPersonalization = initialLanguages.isNotEmpty() || initialGenres.isNotEmpty()
 
-        viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
-
-        viewModelScope.launch(Dispatchers.IO) { reloadLanguageFeeds(selectedMusicLanguages.value, force = false) }
+        browseDiscoveryJob?.cancel()
+        browseDiscoveryJob = viewModelScope.launch(Dispatchers.IO) {
+            loadDiscoveryBrowseSections(
+                languages = initialLanguages,
+                genres = initialGenres,
+                hideExplicit = hideExplicit,
+                hideVideoSongs = hideVideoSongs,
+                hideYoutubeShorts = hideYoutubeShorts,
+                force = false,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) { reloadLanguageFeeds(initialLanguages, force = false) }
+        viewModelScope.launch(Dispatchers.IO) { reloadGenreFeeds(initialLanguages, initialGenres, force = false) }
 
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.explore().onSuccess { page ->
-                explorePage.value = page.copy(
-                    newReleaseAlbums = page.newReleaseAlbums.filterOutNulls().filterExplicit(hideExplicit),
-                    moodAndGenres = page.moodAndGenres.filterOutNulls()
+            YouTube.home().onSuccess { page ->
+                homeLoadFailed.value = false
+                homePage.value = page.copy(
+                    chips = prioritizeChips(page.chips, selectedMusicGenres.value),
+                    sections = page.sections.mapNotNull { section ->
+                        val filtered = section.items
+                            .filterOutNulls()
+                            .filterExplicit(hideExplicit)
+                            .filterVideoSongs(hideVideoSongs)
+                            .filterYoutubeShorts(hideYoutubeShorts)
+                        if (filtered.isEmpty()) null else section.copy(items = filtered)
+                    }
                 )
-            }.onFailure { reportException(it) }
+            }.onFailure {
+                homeLoadFailed.value = true
+                reportException(it)
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) { getQuickPicks() }
+        viewModelScope.launch(Dispatchers.IO) { getDailyDiscover() }
+
+        if (YouTube.cookie != null) {
+            viewModelScope.launch(Dispatchers.IO) { loadAccountInfo() }
+            viewModelScope.launch(Dispatchers.IO) { loadAccountPlaylists() }
+        }
+
+        if (!hasExplicitPersonalization) {
+            viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
+        }
+
+        if (!hasExplicitPersonalization) {
+            viewModelScope.launch(Dispatchers.IO) {
+                loadExplorePage(hideExplicit)
+            }
         }
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -587,6 +716,7 @@ class HomeViewModel @Inject constructor(
                             .distinctBy { item -> item.id }
                             .filterExplicit(hideExplicit)
                             .filterVideoSongs(hideVideoSongs)
+                            .filterYoutubeShorts(hideYoutubeShorts)
                             .shuffled().take(12)
                             .ifEmpty { return@mapNotNull null }
                     )
@@ -608,6 +738,7 @@ class HomeViewModel @Inject constructor(
                             .distinctBy { it.id }
                             .filterExplicit(hideExplicit)
                             .filterVideoSongs(hideVideoSongs)
+                            .filterYoutubeShorts(hideYoutubeShorts)
                             .shuffled()
                             .ifEmpty { return@mapNotNull null }
                     )
@@ -632,6 +763,7 @@ class HomeViewModel @Inject constructor(
                             .distinctBy { it.id }
                             .filterExplicit(hideExplicit)
                             .filterVideoSongs(hideVideoSongs)
+                            .filterYoutubeShorts(hideYoutubeShorts)
                             .shuffled().take(10)
                             .ifEmpty { return@mapNotNull null }
                     )
@@ -673,7 +805,9 @@ class HomeViewModel @Inject constructor(
     }
 
     fun toggleChip(chip: HomePage.Chip?) {
-        if (chip == null || chip == selectedChip.value && previousHomePage.value != null) {
+        if (chip == null || (chip == selectedChip.value && previousHomePage.value != null)) {
+            chipGeneration.incrementAndGet()
+            chipLanguageSections.value = emptyList()
             homePage.value = previousHomePage.value
             previousHomePage.value = null
             selectedChip.value = null
@@ -684,28 +818,146 @@ class HomeViewModel @Inject constructor(
             previousHomePage.value = homePage.value
         }
 
+        val generation = chipGeneration.incrementAndGet()
+        chipLanguageSections.value = emptyList()
+
         viewModelScope.launch(Dispatchers.IO) {
             isChipLoading.value = true
             try {
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                 val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
                 val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-                val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
+                val isPodcastChip = chip.title.contains("Podcast", ignoreCase = true)
 
-                homePage.value = nextSections.copy(
-                    chips = homePage.value?.chips,
-                    sections = nextSections.sections.mapNotNull { section ->
-                        section.copy(items = section.items.filterOutNulls().filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
+                val activeLangCodes = selectedMusicLanguages.value.ifEmpty {
+                    resolveDefaultLanguages()
+                }
+                val langJob =
+                    if (!isPodcastChip && activeLangCodes.isNotEmpty()) {
+                        launch(Dispatchers.IO) {
+                            loadMoodLanguageSections(
+                                chipTitle = chip.title,
+                                languageCodes = activeLangCodes,
+                                hideExplicit = hideExplicit,
+                                hideVideoSongs = hideVideoSongs,
+                                hideYoutubeShorts = hideYoutubeShorts,
+                                generation = generation,
+                            )
+                        }
+                    } else {
+                        null
                     }
-                )
-                selectedChip.value = chip
+
+                val nextSections = YouTube.home(params = chip.endpoint?.params).getOrNull()
+                if (chipGeneration.get() != generation) return@launch
+
+                if (nextSections != null) {
+                    homePage.value = nextSections.copy(
+                        chips = homePage.value?.chips,
+                        sections = nextSections.sections.mapNotNull { section ->
+                            val filtered = section.items
+                                .filterOutNulls()
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+                                .filterYoutubeShorts(hideYoutubeShorts)
+                            if (filtered.isEmpty()) null else section.copy(items = filtered)
+                        }
+                    )
+                    selectedChip.value = chip
+                } else if (langJob != null) {
+                    // Still switch into the selected mood if language-specific results loaded.
+                    selectedChip.value = chip
+                }
 
                 // Fetch podcast-specific data when podcasts chip is selected
-                if (chip.title.contains("Podcast", ignoreCase = true)) {
+                if (isPodcastChip) {
                     fetchPodcastData()
                 }
+                langJob?.join()
             } finally {
-                isChipLoading.value = false
+                if (chipGeneration.get() == generation) {
+                    isChipLoading.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveDefaultLanguages(): Set<String> {
+        val settings = context.dataStore.data.first()
+        val contentCountry = settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
+        val appLanguage = settings[AppLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }
+        val systemLocale = Locale.getDefault()
+        val effectiveAppLocale = appLanguage?.let { Locale.forLanguageTag(it) } ?: systemLocale
+        val resolvedCountry = contentCountry ?: effectiveAppLocale.country.ifBlank { systemLocale.country }
+        val resolvedLang = effectiveAppLocale.language.ifBlank { systemLocale.language }
+        return MusicLanguages.defaultForRegion(resolvedCountry, resolvedLang)
+    }
+
+    private suspend fun loadMoodLanguageSections(
+        chipTitle: String,
+        languageCodes: Set<String>,
+        hideExplicit: Boolean,
+        hideVideoSongs: Boolean,
+        hideYoutubeShorts: Boolean,
+        generation: Long,
+    ) {
+        val entries = MusicLanguages.SUPPORTED.filter { it.code in languageCodes }.take(3)
+        if (entries.isEmpty()) return
+
+        val sectionsByIndex = ConcurrentHashMap<Int, List<HomePage.Section>>()
+        coroutineScope {
+            entries.mapIndexed { idx, lang ->
+                launch(Dispatchers.IO) {
+                    if (chipGeneration.get() != generation) return@launch
+                    val cacheKey = "${lang.code}:${chipTitle.lowercase()}"
+                    val cached = chipLanguageCache[cacheKey]
+                    if (!cached.isNullOrEmpty()) {
+                        sectionsByIndex[idx] = cached
+                        if (chipGeneration.get() == generation) {
+                            chipLanguageSections.value = entries.indices.flatMap { sectionsByIndex[it].orEmpty() }
+                        }
+                        return@launch
+                    }
+
+                    val query = "${lang.name} $chipTitle Songs"
+                    // Debounce rapid mood-chip taps so stale selections cancel before firing search calls.
+                    kotlinx.coroutines.delay(250L)
+                    if (chipGeneration.get() != generation) return@launch
+                    val summaryResult = withTimeoutOrNull(8_000L) {
+                        YouTube.searchSummary(query)
+                    }
+                    summaryResult?.onFailure { err ->
+                        Timber.w(err, "Mood language feed failed for query=%s", query)
+                    }
+
+                    val items = mutableListOf<YTItem>()
+                    summaryResult?.getOrNull()?.summaries?.forEach { summary ->
+                        items.addAll(
+                            summary.items
+                                .filterOutNulls()
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+                                .filterYoutubeShorts(hideYoutubeShorts),
+                        )
+                    }
+                    val distinctItems = items.distinctBy { it.id }.take(15)
+                    if (distinctItems.isNotEmpty()) {
+                        val built = listOf(
+                            HomePage.Section(
+                                title = chipTitle,
+                                label = lang.name,
+                                thumbnail = null,
+                                endpoint = null,
+                                items = distinctItems,
+                            ),
+                        )
+                        chipLanguageCache[cacheKey] = built
+                        sectionsByIndex[idx] = built
+                        if (chipGeneration.get() == generation) {
+                            chipLanguageSections.value = entries.indices.flatMap { sectionsByIndex[it].orEmpty() }
+                        }
+                    }
+                }
             }
         }
     }
@@ -723,6 +975,24 @@ class HomeViewModel @Inject constructor(
             episodesForLater.value = episodes.filterOutNulls()
         }.onFailure {
             reportException(it)
+        }
+
+        // Public Trending Podcasts fallback so signed-out or new users see real podcast shows & episodes
+        if (savedPodcastShows.value.isEmpty() && trendingPodcasts.value.isEmpty()) {
+            val activeLangCodes = selectedMusicLanguages.value.ifEmpty { resolveDefaultLanguages() }
+            val activeLangs = MusicLanguages.SUPPORTED.filter { it.code in activeLangCodes }.ifEmpty {
+                MusicLanguages.SUPPORTED.take(2)
+            }
+            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+            val podcasts = discoverySectionsRepository.fetchTrendingPodcasts(
+                langs = activeLangs,
+                hideExplicit = hideExplicit,
+                hideVideoSongs = hideVideoSongs,
+                hideYoutubeShorts = hideYoutubeShorts,
+            )
+            trendingPodcasts.value = podcasts.items.take(20)
         }
     }
 
@@ -760,23 +1030,57 @@ class HomeViewModel @Inject constructor(
         isRefreshing.value = true
         languageFeedCache.clear()
         languageBrowseCache.clear()
+        genreFeedCache.clear()
+        chipLanguageCache.clear()
+        discoveryBundleCache.clear()
+        trendingRepository.clear()
+        newReleasesRepository.clear()
+        discoverySectionsRepository.clear()
+        moodCatalogCache.clear()
+        genreMoodPlaylistsCache.clear()
         lastLoadedLanguageSet = null
+        lastLoadedGenreKey = null
         viewModelScope.launch(Dispatchers.IO) {
-            // If a chip is selected, reload the chip's content instead of the default home
+            // If a chip is selected, reload both universal chip shelves and language-matched shelves
             val currentChip = selectedChip.value
             if (currentChip != null) {
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                 val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
                 val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                val isPodcastChip = currentChip.title.contains("Podcast", ignoreCase = true)
+                val gen = chipGeneration.incrementAndGet()
+                val langJob =
+                    if (isPodcastChip) {
+                        trendingPodcasts.value = emptyList()
+                        launch(Dispatchers.IO) { fetchPodcastData() }
+                    } else {
+                        val activeLangCodes = selectedMusicLanguages.value.ifEmpty { resolveDefaultLanguages() }
+                        launch(Dispatchers.IO) {
+                            loadMoodLanguageSections(
+                                chipTitle = currentChip.title,
+                                languageCodes = activeLangCodes,
+                                hideExplicit = hideExplicit,
+                                hideVideoSongs = hideVideoSongs,
+                                hideYoutubeShorts = hideYoutubeShorts,
+                                generation = gen,
+                            )
+                        }
+                    }
                 val nextSections = YouTube.home(params = currentChip.endpoint?.params).getOrNull()
-                if (nextSections != null) {
+                if (nextSections != null && chipGeneration.get() == gen) {
                     homePage.value = nextSections.copy(
                         chips = homePage.value?.chips,
                         sections = nextSections.sections.mapNotNull { section ->
-                            section.copy(items = section.items.filterOutNulls().filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
+                            val filtered = section.items
+                                .filterOutNulls()
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+                                .filterYoutubeShorts(hideYoutubeShorts)
+                            if (filtered.isEmpty()) null else section.copy(items = filtered)
                         }
                     )
                 }
+                langJob.join()
             } else {
                 load()
             }
@@ -860,16 +1164,140 @@ class HomeViewModel @Inject constructor(
                 }
         }
 
-        // Listen for MusicLanguagesKey preference changes and dynamically update language feed
+        // Listen for MusicGenresKey preference changes and update chip order, Explore moods, and genre shelves
+        viewModelScope.launch(Dispatchers.IO) {
+            context.dataStore.data
+                .map { it[MusicGenresKey] ?: emptySet() }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { rawGenres ->
+                    val genres = MusicGenres.sanitize(rawGenres)
+                    selectedMusicGenres.value = genres
+                    homePage.value = homePage.value?.let { page ->
+                        page.copy(chips = prioritizeChips(page.chips, genres))
+                    }
+                    previousHomePage.value = previousHomePage.value?.let { page ->
+                        page.copy(chips = prioritizeChips(page.chips, genres))
+                    }
+                    rawExploreMoods?.let { rawMoods ->
+                        explorePage.value = explorePage.value?.copy(
+                            moodAndGenres = HomePersonalization.personalizeMoodItems(
+                                items = rawMoods,
+                                selectedLanguages = selectedMusicLanguages.value,
+                                selectedGenres = genres,
+                            ),
+                        )
+                    }
+                    if (languageFeedSections.value.isNotEmpty()) {
+                        languageFeedSections.value = HomePersonalization.prioritizeSections(
+                            sections = languageFeedSections.value,
+                            selectedGenres = genres,
+                        )
+                    }
+                    if (genres.isEmpty() && selectedMusicLanguages.value.isEmpty()) {
+                        if (communityPlaylists.value.isNullOrEmpty()) {
+                            viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
+                        }
+                        if (explorePage.value == null) {
+                            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                            viewModelScope.launch(Dispatchers.IO) { loadExplorePage(hideExplicit) }
+                        }
+                    }
+                    reloadGenreFeeds(selectedMusicLanguages.value, genres, force = false)
+                    discoveryBundleCache.clear()
+                    trendingRepository.clear()
+                    newReleasesRepository.clear()
+                    discoverySectionsRepository.clear()
+                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                    val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                    cachedHideExplicit = hideExplicit
+                    cachedHideYoutubeShorts = hideYoutubeShorts
+                    publishDiscoverySections()
+                    browseDiscoveryJob?.cancel()
+                    browseDiscoveryJob = viewModelScope.launch(Dispatchers.IO) {
+                        loadDiscoveryBrowseSections(
+                            languages = selectedMusicLanguages.value,
+                            genres = genres,
+                            hideExplicit = hideExplicit,
+                            hideVideoSongs = hideVideoSongs,
+                            hideYoutubeShorts = hideYoutubeShorts,
+                            force = true,
+                        )
+                    }
+                }
+        }
+
+        // Listen for MusicLanguagesKey preference changes and dynamically update language + genre feeds
         viewModelScope.launch(Dispatchers.IO) {
             context.dataStore.data
                 .map { it[MusicLanguagesKey] ?: emptySet() }
                 .distinctUntilChanged()
+                .drop(1)
                 .collect { rawLanguages ->
                     val languages = MusicLanguages.sanitize(rawLanguages)
                     selectedMusicLanguages.value = languages
+                    trendingPodcasts.value = emptyList()
                     com.gungun.music.jiosaavn.SaavnService.preferredLanguages = languages.toList()
+                    rawExploreMoods?.let { rawMoods ->
+                        explorePage.value = explorePage.value?.copy(
+                            moodAndGenres = HomePersonalization.personalizeMoodItems(
+                                items = rawMoods,
+                                selectedLanguages = languages,
+                                selectedGenres = selectedMusicGenres.value,
+                            ),
+                        )
+                    }
+                    if (languages.isEmpty() && selectedMusicGenres.value.isEmpty()) {
+                        if (communityPlaylists.value.isNullOrEmpty()) {
+                            viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
+                        }
+                        if (explorePage.value == null) {
+                            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                            viewModelScope.launch(Dispatchers.IO) { loadExplorePage(hideExplicit) }
+                        }
+                    }
                     reloadLanguageFeeds(languages)
+                    reloadGenreFeeds(languages, selectedMusicGenres.value, force = false)
+                    discoveryBundleCache.clear()
+                    trendingRepository.clear()
+                    newReleasesRepository.clear()
+                    discoverySectionsRepository.clear()
+                    moodCatalogCache.clear()
+                    genreMoodPlaylistsCache.clear()
+                    syncYouTubeLocaleFromPrefs()
+                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+                    val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                    val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+                    cachedHideExplicit = hideExplicit
+                    cachedHideYoutubeShorts = hideYoutubeShorts
+                    publishDiscoverySections()
+                    browseDiscoveryJob?.cancel()
+                    browseDiscoveryJob = viewModelScope.launch(Dispatchers.IO) {
+                        loadDiscoveryBrowseSections(
+                            languages = languages,
+                            genres = selectedMusicGenres.value,
+                            hideExplicit = hideExplicit,
+                            hideVideoSongs = hideVideoSongs,
+                            hideYoutubeShorts = hideYoutubeShorts,
+                            force = true,
+                        )
+                    }
+                    val activeChip = selectedChip.value
+                    if (activeChip != null && !activeChip.title.contains("Podcast", ignoreCase = true)) {
+                        val gen = chipGeneration.incrementAndGet()
+                        chipLanguageSections.value = emptyList()
+                        viewModelScope.launch(Dispatchers.IO) {
+                            loadMoodLanguageSections(
+                                chipTitle = activeChip.title,
+                                languageCodes = languages.ifEmpty { resolveDefaultLanguages() },
+                                hideExplicit = context.dataStore.get(HideExplicitKey, false),
+                                hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false),
+                                hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false),
+                                generation = gen,
+                            )
+                        }
+                    }
                 }
         }
 
@@ -897,20 +1325,27 @@ class HomeViewModel @Inject constructor(
         val contentCountry = settings[ContentCountryKey]
         val contentLanguage = settings[ContentLanguageKey]
         val appLanguage = settings[AppLanguageKey]
+        val selectedLangs = MusicLanguages.sanitize(settings[MusicLanguagesKey] ?: emptySet())
         val systemLocale = Locale.getDefault()
         val effectiveAppLocale =
             appLanguage
                 ?.takeUnless { it == SYSTEM_DEFAULT }
                 ?.let { Locale.forLanguageTag(it) }
                 ?: systemLocale
+        val prefersIndianRegion =
+            effectiveAppLocale.country.equals("IN", ignoreCase = true) ||
+                systemLocale.country.equals("IN", ignoreCase = true) ||
+                selectedLangs.isEmpty() ||
+                selectedLangs.any { MusicLanguages.getByCode(it) != null }
 
         YouTube.locale =
             YouTubeLocale(
                 gl =
                     contentCountry?.takeIf { it != SYSTEM_DEFAULT }
+                        ?: (if (prefersIndianRegion) "IN" else null)
                         ?: effectiveAppLocale.country.takeIf { it in CountryCodeToName }
                         ?: systemLocale.country.takeIf { it in CountryCodeToName }
-                        ?: "US",
+                        ?: "IN",
                 hl =
                     contentLanguage?.takeIf { it != SYSTEM_DEFAULT }
                         ?: effectiveAppLocale.toLanguageTag().takeIf { it in LanguageCodeToName }
@@ -919,14 +1354,861 @@ class HomeViewModel @Inject constructor(
             )
     }
 
+    private fun prioritizeChips(
+        chips: List<HomePage.Chip>?,
+        genres: Set<String>,
+    ): List<HomePage.Chip>? {
+        if (chips.isNullOrEmpty() || genres.isEmpty()) return chips
+        val (matching, others) = chips.partition { MusicGenres.matchesChipTitle(it.title, genres) }
+        return matching + others
+    }
+
+    suspend fun loadRadioStationTracks(station: RadioStationSpec): List<SongItem> =
+        HomePersonalization.fetchRadioStationTracks(context, station.query)
+
+    suspend fun loadRadioQueue(station: RadioStationSpec): Queue? =
+        discoverySectionsRepository.buildRadioQueue(context, station)
+
+    private suspend fun loadDiscoveryBrowseSections(
+        languages: Set<String>,
+        genres: Set<String>,
+        hideExplicit: Boolean,
+        hideVideoSongs: Boolean,
+        hideYoutubeShorts: Boolean,
+        force: Boolean,
+    ) {
+        val generation = browseDiscoveryGeneration.incrementAndGet()
+        cachedHideExplicit = hideExplicit
+        cachedHideYoutubeShorts = hideYoutubeShorts
+        val cleanLangs = MusicLanguages.sanitize(languages)
+        val effectiveLangs = cleanLangs.ifEmpty { resolveDefaultLanguages() }
+        cachedDefaultLanguages = effectiveLangs
+        val cleanGenres = MusicGenres.sanitize(genres)
+        val activeLangs =
+            MusicLanguages.SUPPORTED.filter { it.code in effectiveLangs }
+                .ifEmpty { MusicLanguages.SUPPORTED.take(2) }
+                .take(3)
+        val leadLang = activeLangs.first()
+        val leadGenre = MusicGenres.SUPPORTED.firstOrNull { it.id in cleanGenres }
+
+        // Publish personalized Radio & listening artists immediately (0ms wait)
+        publishDiscoverySections()
+
+        val cacheKey =
+            "${activeLangs.joinToString(",") { it.code }}:${cleanGenres.sorted().joinToString(",")}:$hideExplicit:$hideVideoSongs:$hideYoutubeShorts"
+        if (!force) {
+            val bundle = discoveryBundleCache[cacheKey]
+            val isFresh = bundle != null &&
+                (System.currentTimeMillis() - bundle.fetchedAtMs) < TRENDING_REFRESH_INTERVAL_MS
+            if (isFresh) {
+                if (browseDiscoveryGeneration.get() != generation) return
+                rawApiChartSongs = bundle.chartSongs
+                rawApiTrendingSongs = bundle.apiTrendingSongs
+                rawApiNewReleaseSongs = bundle.apiNewReleaseSongs
+                rawApiChartCollections = bundle.apiChartCollections
+                rawApiPlaylists = bundle.apiPlaylists
+                rawApiPodcasts = bundle.apiPodcasts
+                rawApiArtists = bundle.apiArtists
+                rawApiAlbums = bundle.apiAlbums
+                publishDiscoverySections()
+                return
+            }
+        }
+
+        val semaphore = Semaphore(6)
+
+        suspend fun searchSongs(query: String, limit: Int): List<SongItem> =
+            semaphore.withPermit {
+                val res = withTimeoutOrNull(6_000L) {
+                    YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+                }
+                res?.items
+                    .orEmpty()
+                    .filterIsInstance<SongItem>()
+                    .filter { !it.isEpisode }
+                    .filterExplicit(hideExplicit)
+                    .filterVideoSongs(hideVideoSongs)
+                    .filterYoutubeShorts(hideYoutubeShorts)
+                    .distinctBy { it.id }
+                    .take(limit)
+            }
+
+        suspend fun searchPlaylists(
+            query: String,
+            filter: YouTube.SearchFilter,
+            limit: Int,
+        ): List<PlaylistItem> =
+            semaphore.withPermit {
+                val res = withTimeoutOrNull(6_000L) {
+                    YouTube.search(query, filter).getOrNull()
+                }
+                res?.items
+                    .orEmpty()
+                    .filterIsInstance<PlaylistItem>()
+                    .filterExplicit(hideExplicit)
+                    .filterYoutubeShorts(hideYoutubeShorts)
+                    .distinctBy { it.id }
+                    .take(limit)
+            }
+
+        coroutineScope {
+            // 1. Trending Now (live India Charts songs + multi-language & preferred-genre trending songs)
+            launch(Dispatchers.IO) {
+                val page = semaphore.withPermit {
+                    withTimeoutOrNull(8_000L) { YouTube.getChartsPage().getOrNull() }
+                }
+                val pageSongs = HomePersonalization.extractTrendingChartSongs(
+                    page = page,
+                    hideExplicit = hideExplicit,
+                    hideVideoSongs = hideVideoSongs,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                )
+                val indiaFallbackSongs = if (pageSongs.isEmpty()) {
+                    searchSongs("India Top Trending Songs", 20)
+                } else {
+                    emptyList()
+                }
+                val finalChartSongs = (pageSongs + indiaFallbackSongs).distinctBy { it.id }
+                val pagePlaylists = page?.sections
+                    .orEmpty()
+                    .flatMap { it.items }
+                    .filterOutNulls()
+                    .filterIsInstance<PlaylistItem>()
+                    .filterExplicit(hideExplicit)
+                    .filterYoutubeShorts(hideYoutubeShorts)
+                    .distinctBy { it.id }
+                if (browseDiscoveryGeneration.get() == generation) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiChartSongs = finalChartSongs
+                        trendingRepository.updateIndiaCharts(finalChartSongs, page?.continuation)
+                        if (pagePlaylists.isNotEmpty()) {
+                            rawApiChartCollections = (rawApiChartCollections + pagePlaylists).distinctBy { it.id }
+                        }
+                        lastTrendingRefreshMs = System.currentTimeMillis()
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            launch(Dispatchers.IO) {
+                val activeGenres = MusicGenres.SUPPORTED.filter { it.id in cleanGenres }.take(2)
+                val perLanguageLists = coroutineScope {
+                    activeLangs.take(3).mapIndexed { index, lang ->
+                        async(Dispatchers.IO) {
+                            val genre = activeGenres.getOrNull(index % activeGenres.size.coerceAtLeast(1))
+                            val query =
+                                when {
+                                    lang.code.equals("en", ignoreCase = true) && genre != null ->
+                                        "Trending ${genre.queryKeyword} Hit Songs"
+                                    lang.code.equals("en", ignoreCase = true) ->
+                                        "India Top Trending Songs"
+                                    genre != null ->
+                                        "${lang.name} ${genre.queryKeyword} Trending Songs"
+                                    else ->
+                                        "${lang.name} Trending Songs"
+                                }
+                            val primary = searchSongs(query, 14)
+                            if (primary.isNotEmpty() || genre == null) {
+                                primary
+                            } else {
+                                val fallbackQ =
+                                    if (lang.code.equals("en", ignoreCase = true)) {
+                                        "India Top Trending Songs"
+                                    } else {
+                                        "${lang.name} Trending Songs"
+                                    }
+                                searchSongs(fallbackQ, 14)
+                            }
+                        }
+                    }.map { it.await() }
+                }
+                val apiTrending = HomePersonalization.interleaveSongs(perLanguageLists)
+                    .distinctBy { it.id }
+                    .take(24)
+                if (browseDiscoveryGeneration.get() == generation && apiTrending.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiTrendingSongs = apiTrending
+                        lastTrendingRefreshMs = System.currentTimeMillis()
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 2. New Releases (Songs) - individual newly released tracks sorted strictly newest first
+            launch(Dispatchers.IO) {
+                val activeGenres = MusicGenres.SUPPORTED.filter { it.id in cleanGenres }.take(2)
+                val fetchResult = newReleasesRepository.fetchNewReleases(
+                    targetLanguages = activeLangs.take(3),
+                    activeGenres = activeGenres,
+                    includeOfficialHub = true,
+                    hideExplicit = hideExplicit,
+                    hideVideoSongs = hideVideoSongs,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                    referenceDate = LocalDate.now(),
+                    maxToInspect = 32,
+                )
+                if (browseDiscoveryGeneration.get() == generation && fetchResult.enrichedCandidates.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiNewReleaseSongs = fetchResult.enrichedCandidates
+                        rawNewReleaseContinuations = fetchResult.continuations
+                        lastNewReleasesRefreshMs = System.currentTimeMillis()
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 3. Top Charts (Top Music Charts: India chart collections & language-wise charts)
+            launch(Dispatchers.IO) {
+                val collected = mutableListOf<PlaylistItem>()
+                coroutineScope {
+                    val hubJob = async(Dispatchers.IO) {
+                        discoverySectionsRepository.fetchIndiaChartsHub(force = force).chartPlaylists
+                    }
+                    val langCharts = activeLangs.take(2).map { lang ->
+                        async(Dispatchers.IO) {
+                            searchPlaylists("${lang.name} Top 50 Chart", YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST, 4)
+                        }
+                    }
+                    val mostStreamed = async(Dispatchers.IO) {
+                        searchPlaylists("Most Streamed ${leadLang.name} Songs Playlist", YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST, 4)
+                    }
+                    val hubCharts = hubJob.await()
+                    val matchingLangHub = hubCharts.filter { pl ->
+                        val lower = pl.title.lowercase(Locale.ENGLISH)
+                        activeLangs.any { lower.contains(it.name.lowercase(Locale.ENGLISH)) }
+                    }
+                    val indiaHub = hubCharts.filter { pl ->
+                        pl.title.lowercase(Locale.ENGLISH).contains("india")
+                    }
+                    collected.addAll(matchingLangHub)
+                    collected.addAll(indiaHub)
+                    langCharts.forEach { collected.addAll(it.await()) }
+                    collected.addAll(mostStreamed.await())
+                    collected.addAll(hubCharts)
+                }
+                val fetchedCharts = collected.distinctBy { it.id }.take(20)
+                if (browseDiscoveryGeneration.get() == generation && fetchedCharts.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiChartCollections = (fetchedCharts + rawApiChartCollections).distinctBy { it.id }
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 4. Top Playlists - personalized playlists per language & genre
+            launch(Dispatchers.IO) {
+                val playlistsPage = discoverySectionsRepository.fetchTopPlaylists(
+                    langs = activeLangs,
+                    genres = cleanGenres,
+                    excludeChartIds = (rawApiChartCollections + rawBrowseChartCollections).mapTo(HashSet()) { it.id },
+                    hideExplicit = hideExplicit,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                    limit = 24,
+                )
+                if (browseDiscoveryGeneration.get() == generation && playlistsPage.items.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiPlaylists = playlistsPage.items
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 5. Trending Podcasts - popular podcast shows & episodes in India / selected languages
+            launch(Dispatchers.IO) {
+                if (YouTube.cookie != null && savedPodcastShows.value.isEmpty()) {
+                    YouTube.savedPodcastShows().onSuccess { shows ->
+                        savedPodcastShows.value = shows.filterOutNulls()
+                    }
+                }
+                val podcastsPage = discoverySectionsRepository.fetchTrendingPodcasts(
+                    langs = activeLangs,
+                    hideExplicit = hideExplicit,
+                    hideVideoSongs = hideVideoSongs,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                )
+                if (browseDiscoveryGeneration.get() == generation && podcastsPage.items.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiPodcasts = podcastsPage.items.take(20)
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 6. Top Artists - popular artists matching selected Indian languages & India charts
+            launch(Dispatchers.IO) {
+                val artistsPage = discoverySectionsRepository.fetchTopArtists(
+                    langs = activeLangs,
+                    preferredArtists = emptyList(),
+                    includeIndiaChartArtists = true,
+                    hideExplicit = hideExplicit,
+                    limit = 20,
+                )
+                if (browseDiscoveryGeneration.get() == generation && artistsPage.items.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawApiArtists = artistsPage.items
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 7. Radio - enrich personalized & regional stations with YouTube Music seed artwork
+            launch(Dispatchers.IO) {
+                val baseStations = HomePersonalization.buildRadioStations(
+                    selectedLanguages = effectiveLangs,
+                    selectedGenres = cleanGenres,
+                    favoriteArtistNames = rawPreferredArtists.map { it.title },
+                )
+                val enriched = discoverySectionsRepository.enrichRadioStationsWithArtwork(
+                    stations = baseStations,
+                    activeLangs = activeLangs,
+                )
+                if (browseDiscoveryGeneration.get() == generation && enriched.isNotEmpty()) {
+                    synchronized(this@HomeViewModel) {
+                        rawEnrichedRadioStations = enriched.associateBy { it.id }
+                        publishDiscoverySections()
+                    }
+                }
+            }
+
+            // 8. Top Albums - popular albums matching selected Indian languages & genres
+            launch(Dispatchers.IO) {
+                val collected = mutableListOf<AlbumItem>()
+                coroutineScope {
+                    val langAlbums = activeLangs.take(2).map { lang ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                val res = withTimeoutOrNull(6_000L) {
+                                    YouTube.search("${lang.name} Top Albums", YouTube.SearchFilter.FILTER_ALBUM).getOrNull()
+                                }
+                                res?.items
+                                    .orEmpty()
+                                    .filterIsInstance<AlbumItem>()
+                                    .filterExplicit(hideExplicit)
+                                    .filterYoutubeShorts(hideYoutubeShorts)
+                            }
+                        }
+                    }
+                    val genreAlbums = leadGenre?.let { genre ->
+                        async(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                val res = withTimeoutOrNull(6_000L) {
+                                    YouTube.search("${leadLang.name} ${genre.queryKeyword} Albums", YouTube.SearchFilter.FILTER_ALBUM).getOrNull()
+                                }
+                                res?.items
+                                    .orEmpty()
+                                    .filterIsInstance<AlbumItem>()
+                                    .filterExplicit(hideExplicit)
+                                    .filterYoutubeShorts(hideYoutubeShorts)
+                            }
+                        }
+                    }
+                    genreAlbums?.let { collected.addAll(it.await()) }
+                    langAlbums.forEach { collected.addAll(it.await()) }
+                }
+                val apiAlbums = collected.distinctBy { it.id }.take(20)
+                if (browseDiscoveryGeneration.get() == generation && apiAlbums.isNotEmpty()) {
+                    rawApiAlbums = apiAlbums
+                    publishDiscoverySections()
+                }
+            }
+            // 9. Top Genres & Moods - YouTube Music Moods & Genres catalog + localized playlists
+            launch(Dispatchers.IO) {
+                loadTopGenresAndMoodsCatalog(
+                    activeLangs = activeLangs,
+                    cleanGenres = cleanGenres,
+                    hideExplicit = hideExplicit,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                    force = force,
+                    generation = generation,
+                )
+            }
+        }
+
+        if (browseDiscoveryGeneration.get() == generation) {
+            val nowMs = System.currentTimeMillis()
+            lastTrendingRefreshMs = nowMs
+            lastNewReleasesRefreshMs = nowMs
+            discoveryBundleCache[cacheKey] = HomeDiscoveryBundle(
+                chartSongs = rawApiChartSongs,
+                apiTrendingSongs = rawApiTrendingSongs,
+                apiNewReleaseSongs = rawApiNewReleaseSongs,
+                apiChartCollections = rawApiChartCollections,
+                apiPlaylists = rawApiPlaylists,
+                apiPodcasts = rawApiPodcasts,
+                apiArtists = rawApiArtists,
+                apiAlbums = rawApiAlbums,
+                fetchedAtMs = nowMs,
+            )
+            publishDiscoverySections()
+        }
+    }
+
+    private fun moodPlaylistCachePrefix(
+        langs: List<com.gungun.music.models.MusicLanguage>,
+        hideExplicit: Boolean,
+        hideYoutubeShorts: Boolean,
+    ): String =
+        "${langs.joinToString(",") { it.code }}:$hideExplicit:$hideYoutubeShorts"
+
+    private suspend fun loadTopGenresAndMoodsCatalog(
+        activeLangs: List<com.gungun.music.models.MusicLanguage>,
+        cleanGenres: Set<String>,
+        hideExplicit: Boolean,
+        hideYoutubeShorts: Boolean,
+        force: Boolean,
+        generation: Long,
+    ) {
+        val semaphore = Semaphore(4)
+        val catalogKey = "${YouTube.locale.gl}:${YouTube.locale.hl}"
+        if (force || moodCatalogCache[catalogKey].isNullOrEmpty()) {
+            coroutineScope {
+                val catalogJob = async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        withTimeoutOrNull(8_000L) { YouTube.moodAndGenres().getOrNull() }
+                    }
+                }
+                val exploreJob = if (force || rawExploreMoods.isNullOrEmpty()) {
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            withTimeoutOrNull(8_000L) { YouTube.explore().getOrNull() }
+                        }
+                    }
+                } else {
+                    null
+                }
+                val catalog = catalogJob.await()
+                if (!catalog.isNullOrEmpty() && browseDiscoveryGeneration.get() == generation) {
+                    rawCatalogMoodCategories = catalog
+                    moodCatalogCache[catalogKey] = catalog
+                }
+                val explore = exploreJob?.await()
+                if (explore != null && browseDiscoveryGeneration.get() == generation) {
+                    val moods = explore.moodAndGenres.filterOutNulls()
+                    rawExploreMoods = moods
+                    explorePage.value = explore.copy(
+                        newReleaseAlbums = explore.newReleaseAlbums.filterOutNulls().filterExplicit(hideExplicit),
+                        moodAndGenres = HomePersonalization.personalizeMoodItems(
+                            items = moods,
+                            selectedLanguages = selectedMusicLanguages.value,
+                            selectedGenres = cleanGenres,
+                        ),
+                    )
+                }
+            }
+            if (browseDiscoveryGeneration.get() == generation) {
+                publishDiscoverySections()
+            }
+        } else {
+            rawCatalogMoodCategories = moodCatalogCache[catalogKey].orEmpty()
+            publishDiscoverySections()
+        }
+
+        if (browseDiscoveryGeneration.get() != generation) return
+        val cardsToEnrich = homeGenreMoodCards.value.take(14)
+        val prefix = moodPlaylistCachePrefix(activeLangs, hideExplicit, hideYoutubeShorts)
+
+        suspend fun enrichBatch(batch: List<Pair<Int, HomeGenreMoodCard>>) {
+            coroutineScope {
+                batch.map { (index, card) ->
+                    launch(Dispatchers.IO) {
+                        if (browseDiscoveryGeneration.get() != generation) return@launch
+                        val cacheKey = "${card.id}|$prefix"
+                        if (!force && !genreMoodPlaylistsCache[cacheKey].isNullOrEmpty()) {
+                            return@launch
+                        }
+
+                        val targetLang =
+                            card.targetLanguageCode?.let { MusicLanguages.getByCode(it) }
+                                ?: activeLangs[index % activeLangs.size]
+
+                        val fetched = semaphore.withPermit {
+                            coroutineScope {
+                                val browseDeferred = card.browseEndpoint?.let { endpoint ->
+                                    async(Dispatchers.IO) {
+                                        val browse = withTimeoutOrNull(8_000L) {
+                                            YouTube.browse(endpoint.browseId, endpoint.params).getOrNull()
+                                        }
+                                        val allBrowseItems = browse?.items
+                                            .orEmpty()
+                                            .flatMap { it.items }
+                                            .filterExplicit(hideExplicit)
+                                            .filterYoutubeShorts(hideYoutubeShorts)
+                                        allBrowseItems.filterIsInstance<PlaylistItem>()
+                                    }
+                                }
+                                val localizedDeferred = async(Dispatchers.IO) {
+                                    val community = withTimeoutOrNull(7_000L) {
+                                        YouTube.search(
+                                            "${targetLang.name} ${card.queryKeyword} Playlist",
+                                            YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST,
+                                        ).getOrNull()
+                                    }?.items
+                                        .orEmpty()
+                                        .filterIsInstance<PlaylistItem>()
+                                        .filterExplicit(hideExplicit)
+                                        .filterYoutubeShorts(hideYoutubeShorts)
+                                    if (community.isNotEmpty()) {
+                                        community
+                                    } else {
+                                        val featured = withTimeoutOrNull(6_000L) {
+                                            YouTube.search(
+                                                "${targetLang.name} ${card.queryKeyword}",
+                                                YouTube.SearchFilter.FILTER_FEATURED_PLAYLIST,
+                                            ).getOrNull()
+                                        }?.items
+                                            .orEmpty()
+                                            .filterIsInstance<PlaylistItem>()
+                                            .filterExplicit(hideExplicit)
+                                            .filterYoutubeShorts(hideYoutubeShorts)
+                                        if (featured.isNotEmpty()) {
+                                            featured
+                                        } else {
+                                            val summaryItems = withTimeoutOrNull(6_000L) {
+                                                YouTube.searchSummary("${targetLang.name} ${card.queryKeyword}").getOrNull()
+                                            }?.summaries
+                                                .orEmpty()
+                                                .flatMap { it.items }
+                                                .filterExplicit(hideExplicit)
+                                                .filterYoutubeShorts(hideYoutubeShorts)
+                                            summaryItems.filterIsInstance<PlaylistItem>()
+                                        }
+                                    }
+                                }
+
+                                val localized = localizedDeferred.await()
+                                val fromBrowse = browseDeferred?.await().orEmpty()
+                                (localized + fromBrowse)
+                                    .filter { !it.thumbnail.isNullOrBlank() }
+                                    .distinctBy { it.id }
+                                    .take(10)
+                            }
+                        }
+
+                        if (fetched.isNotEmpty() && browseDiscoveryGeneration.get() == generation) {
+                            genreMoodPlaylistsCache[cacheKey] = fetched
+                            publishDiscoverySections()
+                        }
+                    }
+                }
+            }
+        }
+
+        // Enrich first 5 visible cards first so artwork appears rapidly without rate throttling
+        val indexed = cardsToEnrich.mapIndexed { idx, card -> idx to card }
+        enrichBatch(indexed.take(5))
+        if (browseDiscoveryGeneration.get() == generation) {
+            enrichBatch(indexed.drop(5))
+        }
+    }
+
+    private suspend fun loadExplorePage(hideExplicit: Boolean) {
+        YouTube.explore().onSuccess { page ->
+            val rawMoods = page.moodAndGenres.filterOutNulls()
+            rawExploreMoods = rawMoods
+            explorePage.value = page.copy(
+                newReleaseAlbums = page.newReleaseAlbums.filterOutNulls().filterExplicit(hideExplicit),
+                moodAndGenres = HomePersonalization.personalizeMoodItems(
+                    items = rawMoods,
+                    selectedLanguages = selectedMusicLanguages.value,
+                    selectedGenres = selectedMusicGenres.value,
+                ),
+            )
+            publishDiscoverySections()
+        }.onFailure { reportException(it) }
+    }
+
+    @Synchronized
+    private fun publishDiscoverySections() {
+        val cleanLangs = MusicLanguages.sanitize(selectedMusicLanguages.value)
+        val hasExplicitLanguages = cleanLangs.isNotEmpty()
+        val effectiveLangs = cleanLangs.ifEmpty { cachedDefaultLanguages }
+        val cleanGenres = MusicGenres.sanitize(selectedMusicGenres.value)
+
+        val mergedTrendingLangSongs = (rawApiTrendingSongs + rawBrowseTrendingSongs)
+        val hasIndianRegionalLangs = cleanLangs.any { !it.equals("en", ignoreCase = true) }
+        val selectedTrending = HomePersonalization.selectTrendingSongs(
+            hasExplicitLanguages = hasIndianRegionalLangs,
+            languageSongs = if (hasIndianRegionalLangs) mergedTrendingLangSongs else rawApiChartSongs,
+            chartSongs = if (hasIndianRegionalLangs) rawApiChartSongs else mergedTrendingLangSongs,
+            limit = 20,
+            includeIndiaChartsFallback = true,
+        )
+        val repoKey =
+            "${cleanLangs.sorted().joinToString(",")}:${cleanGenres.sorted().joinToString(",")}"
+        trendingSongs.value = selectedTrending
+        if (selectedTrending.isNotEmpty()) {
+            trendingRepository.updatePersonalized(repoKey, selectedTrending)
+        }
+
+        val trendingIds = selectedTrending.mapTo(HashSet()) { it.id }
+        val trendingKeys = selectedTrending.mapTo(HashSet()) {
+            HomePersonalization.normalizedTrackKey(it.title, it.artists.firstOrNull()?.name)
+        }
+        val combinedNewReleaseCandidates = (rawApiNewReleaseSongs + rawBrowseNewReleaseSongs)
+            .distinctBy { it.id }
+        val selectedNewReleases = HomePersonalization.selectVerifiedNewReleaseSongs(
+            candidates = combinedNewReleaseCandidates,
+            excludeSongIds = trendingIds,
+            excludeTrackKeys = trendingKeys,
+            preferredGenres = cleanGenres,
+            limit = 20,
+        )
+        newReleaseSongs.value = selectedNewReleases
+        val repositoryNewReleases = HomePersonalization.selectVerifiedNewReleaseSongs(
+            candidates = combinedNewReleaseCandidates,
+            preferredGenres = cleanGenres,
+            limit = 40,
+        )
+        if (repositoryNewReleases.isNotEmpty()) {
+            newReleasesRepository.updatePersonalized(
+                key = repoKey,
+                songs = repositoryNewReleases,
+                continuations = rawNewReleaseContinuations,
+            )
+        }
+
+        val (charts, playlists) = HomePersonalization.separateChartsAndPlaylists(
+            chartCollections = rawApiChartCollections + rawBrowseChartCollections,
+            playlistCollections = rawApiPlaylists + rawBrowsePlaylists,
+            limit = 18,
+        )
+        topChartCollections.value = charts
+        topPlaylists.value = playlists
+        discoverySectionsRepository.recordHomeChartIds(charts)
+        if (playlists.isNotEmpty()) {
+            discoverySectionsRepository.updatePlaylistsSnapshot(
+                repoKey,
+                DiscoverySectionsRepository.PagedResult(playlists),
+            )
+        }
+
+        val excludedCollectionIds = charts.mapTo(HashSet()) { it.id } + playlists.map { it.id }
+        val seenPodcastIds = HashSet<String>(excludedCollectionIds)
+        val seenPodcastTitles = HashSet<String>()
+        val cleanPodcasts = (savedPodcastShows.value + rawApiPodcasts).filter { item ->
+            if (item !is PodcastItem && item !is EpisodeItem) return@filter false
+            val titleKey = item.title.trim().lowercase()
+            seenPodcastIds.add(item.id) && (titleKey.isEmpty() || seenPodcastTitles.add(titleKey))
+        }.take(18)
+        homePodcastShows.value = cleanPodcasts
+        if (cleanPodcasts.isNotEmpty()) {
+            discoverySectionsRepository.updatePodcastsSnapshot(
+                repoKey,
+                DiscoverySectionsRepository.PagedResult(cleanPodcasts),
+            )
+        }
+
+        val seenArtistIds = HashSet<String>()
+        val seenArtistNames = HashSet<String>()
+        val cleanArtists = (rawPreferredArtists + rawBrowseArtists + rawApiArtists).filter { artist ->
+            val nameKey = artist.title.trim().lowercase()
+            seenArtistIds.add(artist.id) && (nameKey.isEmpty() || seenArtistNames.add(nameKey))
+        }.take(18)
+        homeTopArtists.value = cleanArtists
+        if (cleanArtists.isNotEmpty()) {
+            discoverySectionsRepository.updateArtistsSnapshot(
+                repoKey,
+                DiscoverySectionsRepository.PagedResult(cleanArtists),
+            )
+        }
+
+        val builtStations = HomePersonalization.buildRadioStations(
+            selectedLanguages = effectiveLangs,
+            selectedGenres = cleanGenres,
+            favoriteArtistNames = rawPreferredArtists.map { it.title },
+        ).map { spec ->
+            rawEnrichedRadioStations[spec.id]?.let { enriched ->
+                spec.copy(
+                    thumbnailUrl = enriched.thumbnailUrl,
+                    seedVideoId = enriched.seedVideoId,
+                )
+            } ?: spec
+        }
+        homeRadioStations.value = builtStations
+        if (builtStations.any { !it.thumbnailUrl.isNullOrBlank() }) {
+            discoverySectionsRepository.updateRadioSnapshot(repoKey, builtStations)
+        }
+
+        val fallbackExploreAlbums =
+            if (!hasExplicitLanguages || (rawBrowseAlbums.isEmpty() && rawApiAlbums.isEmpty())) {
+                explorePage.value?.newReleaseAlbums.orEmpty()
+            } else {
+                emptyList()
+            }
+        homeTopAlbums.value = HomePersonalization.selectTopAlbums(
+            primaryAlbums = rawBrowseAlbums + rawApiAlbums,
+            fallbackAlbums = fallbackExploreAlbums,
+            limit = 18,
+        )
+
+        val exploreMoods = rawExploreMoods.orEmpty()
+        if (exploreMoods.isNotEmpty()) {
+            homeMoodsAndGenres.value = HomePersonalization.personalizeMoodItems(
+                items = exploreMoods,
+                selectedLanguages = effectiveLangs,
+                selectedGenres = cleanGenres,
+            ).take(16)
+        }
+
+        val activeLangs =
+            MusicLanguages.SUPPORTED.filter { it.code in effectiveLangs }
+                .ifEmpty { MusicLanguages.SUPPORTED.take(2) }
+                .take(3)
+        val prefix = moodPlaylistCachePrefix(
+            langs = activeLangs,
+            hideExplicit = cachedHideExplicit,
+            hideYoutubeShorts = cachedHideYoutubeShorts,
+        )
+        val playlistMap = HashMap<String, List<PlaylistItem>>()
+        for ((cacheKey, list) in genreMoodPlaylistsCache) {
+            if (cacheKey.endsWith("|$prefix")) {
+                playlistMap[cacheKey.substringBefore('|')] = list
+            }
+        }
+        val builtCards = HomePersonalization.buildTopGenreMoodCards(
+            catalogCategories = rawCatalogMoodCategories,
+            exploreItems = exploreMoods,
+            selectedLanguages = cleanLangs,
+            defaultLanguages = cachedDefaultLanguages,
+            selectedGenres = cleanGenres,
+            playlistsByCardId = playlistMap,
+            limit = 16,
+        )
+        homeGenreMoodCards.value = builtCards
+        if (builtCards.isNotEmpty()) {
+            discoverySectionsRepository.updateGenreMoodCardsSnapshot(repoKey, builtCards)
+        }
+    }
+
     fun updateSelectedMusicLanguages(languages: Set<String>) {
         val sanitized = MusicLanguages.sanitize(languages)
         languageFeedCache.clear()
         languageBrowseCache.clear()
+        genreFeedCache.clear()
+        chipLanguageCache.clear()
+        discoveryBundleCache.clear()
+        trendingRepository.clear()
+        newReleasesRepository.clear()
+        discoverySectionsRepository.clear()
+        moodCatalogCache.clear()
+        genreMoodPlaylistsCache.clear()
         lastLoadedLanguageSet = null
+        lastLoadedGenreKey = null
         viewModelScope.launch(Dispatchers.IO) {
             context.safeDataStoreEdit {
                 it[MusicLanguagesKey] = sanitized
+            }
+        }
+    }
+
+    private suspend fun reloadGenreFeeds(
+        languages: Set<String>,
+        genres: Set<String>,
+        force: Boolean = false,
+    ) {
+        val cleanGenres = MusicGenres.sanitize(genres)
+        if (cleanGenres.isEmpty()) {
+            genreFeedJob?.cancel()
+            lastLoadedGenreKey = null
+            genreFeedSections.value = emptyList()
+            return
+        }
+
+        val cleanLanguages = MusicLanguages.sanitize(languages).ifEmpty { resolveDefaultLanguages() }
+        val langEntries = MusicLanguages.SUPPORTED.filter { it.code in cleanLanguages }.take(2)
+        val genreEntries = MusicGenres.SUPPORTED.filter { it.id in cleanGenres }.take(2)
+        if (langEntries.isEmpty() || genreEntries.isEmpty()) {
+            genreFeedSections.value = emptyList()
+            return
+        }
+
+        val key = "${langEntries.joinToString(",") { it.code }}|${genreEntries.joinToString(",") { it.id }}"
+        if (!force && key == lastLoadedGenreKey && (genreFeedJob?.isActive == true || genreFeedSections.value.isNotEmpty())) {
+            return
+        }
+
+        lastLoadedGenreKey = key
+        genreFeedJob?.cancel()
+        val generation = genreFeedGeneration.incrementAndGet()
+        if (force) {
+            genreFeedSections.value = emptyList()
+        }
+
+        // Pair each preferred genre with a selected language (max 2 requests) to avoid search rate limits.
+        val specs = genreEntries.mapIndexed { idx, genre ->
+            val lang = langEntries[idx % langEntries.size]
+            lang to genre
+        }
+
+        genreFeedJob = viewModelScope.launch(Dispatchers.IO) {
+            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+            val semaphore = Semaphore(2)
+            val built = ConcurrentHashMap<Int, List<HomePage.Section>>()
+
+            fun publish() {
+                if (genreFeedGeneration.get() != generation) return
+                val ordered = specs.indices.flatMap { built[it].orEmpty() }
+                val dedupedGenres = HomePersonalization.deduplicateSections(
+                    sections = ordered,
+                    excludeIds = recentlyPlayed.value.map { it.id }.toSet(),
+                )
+                genreFeedSections.value = dedupedGenres
+                val currentLangSections = languageFeedSections.value
+                if (currentLangSections.isNotEmpty() && dedupedGenres.isNotEmpty()) {
+                    val genreIds = dedupedGenres.flatMap { section -> section.items.map { it.id } }.toSet()
+                    languageFeedSections.value = HomePersonalization.deduplicateSections(
+                        sections = currentLangSections,
+                        excludeIds = recentlyPlayed.value.map { it.id }.toSet() + genreIds,
+                    )
+                }
+            }
+
+            coroutineScope {
+                specs.mapIndexed { idx, (lang, genre) ->
+                    launch(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            if (genreFeedGeneration.get() != generation) return@withPermit
+                            val cacheKey = "${lang.code}:${genre.id}"
+                            val cached = if (!force) genreFeedCache[cacheKey] else null
+                            if (!cached.isNullOrEmpty()) {
+                                built[idx] = cached
+                                publish()
+                                return@withPermit
+                            }
+
+                            val query = "${lang.name} ${genre.queryKeyword} Songs"
+                            val summary = withTimeoutOrNull(8_000L) {
+                                YouTube.searchSummary(query).getOrNull()
+                            } ?: return@withPermit
+
+                            val items = summary.summaries
+                                .flatMap { it.items }
+                                .filterOutNulls()
+                                .filterExplicit(hideExplicit)
+                                .filterVideoSongs(hideVideoSongs)
+                                .filterYoutubeShorts(hideYoutubeShorts)
+                                .distinctBy { it.id }
+                                .take(15)
+
+                            if (items.isNotEmpty() && genreFeedGeneration.get() == generation) {
+                                val sections = listOf(
+                                    HomePage.Section(
+                                        title = genre.label,
+                                        label = lang.name,
+                                        thumbnail = null,
+                                        endpoint = null,
+                                        items = items,
+                                    ),
+                                )
+                                genreFeedCache[cacheKey] = sections
+                                built[idx] = sections
+                                publish()
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -939,26 +2221,6 @@ class HomeViewModel @Inject constructor(
 
     private val languageFeedCache = ConcurrentHashMap<String, List<YTItem>>()
     private val languageBrowseCache = ConcurrentHashMap<String, List<HomePage.Section>>()
-
-    /**
-     * Native YouTube Music `FEmusic_moods_and_genres_category` browse params.
-     * Each language loads all curated shelves (Songs, Playlists, Albums, Videos)
-     * in a single fast request without triggering `youtubei/v1/search` rate limits.
-     */
-    private val languageBrowseParams = mapOf(
-        "hi" to "ggMPOg1uX2ZvbzNJMzJwRkFT", // Hindi
-        "bn" to "ggMPOg1uX1ZEZzBvYUp0TGNI", // Bengali
-        "en" to "ggMPOg1uX1lLQkxHbHhWQUUy", // English (Pop)
-        "ta" to "ggMPOg1uX2p2emtjU3J3ZVFB", // Tamil
-        "te" to "ggMPOg1uX0syaEVmTXhSOVl6", // Telugu
-        "pa" to "ggMPOg1uX1ZKNkRodjF2YWxv", // Punjabi
-        "ml" to "ggMPOg1uX050dDRiSWN3R1ZN", // Malayalam
-        "kn" to "ggMPOg1uX29zOEp0MzY3djA5", // Kannada
-        "mr" to "ggMPOg1uX2Y4V2dyOWVRUHZm", // Marathi
-        "gu" to "ggMPOg1uX0RXaUs0U3dTcWtD", // Gujarati
-        "bho" to "ggMPOg1uX05iYWtoenBuUkZX", // Bhojpuri
-        "bgc" to "ggMPOg1uXzVTb3lITFZwQ2w1", // Haryanvi
-    )
 
     private fun getFallbackQueriesForLanguage(langCode: String, langName: String): List<LanguageCategorySpec> {
         val langTag = when (langCode.lowercase()) {
@@ -1042,7 +2304,89 @@ class HomeViewModel @Inject constructor(
                             }
                         }
                     }
-                    languageFeedSections.value = ordered
+                    val (langTrendingShelves, nonTrendingShelves) = ordered.partition { section ->
+                        val t = section.title.lowercase()
+                        t.contains("trending") || t.contains("chart") || t.contains("top songs") ||
+                            t.contains("hotlist") || t.contains("viral") || t.contains("top tracks")
+                    }
+                    val prioritized = HomePersonalization.prioritizeSections(
+                        sections = nonTrendingShelves,
+                        selectedGenres = selectedMusicGenres.value,
+                    )
+                    val browseTrendingSongs = langTrendingShelves
+                        .flatMap { it.items }
+                        .filterIsInstance<SongItem>()
+                        .distinctBy { it.id }
+                    rawBrowseTrendingSongs = browseTrendingSongs.ifEmpty {
+                        prioritized
+                            .flatMap { shelf -> shelf.items.filterIsInstance<SongItem>().take(4) }
+                            .distinctBy { it.id }
+                            .take(16)
+                    }
+                    val browseNewReleaseSections = ordered.filter { section ->
+                        val t = section.title.lowercase()
+                        t.contains("new") || t.contains("latest") || t.contains("fresh") || t.contains("release")
+                    }
+                    val browseNewReleaseDirect = browseNewReleaseSections
+                        .flatMap { it.items }
+                        .filterIsInstance<SongItem>()
+                        .distinctBy { it.id }
+                    val browseNewReleaseAlbums = browseNewReleaseSections
+                        .flatMap { it.items }
+                        .filterIsInstance<AlbumItem>()
+                        .distinctBy { it.browseId }
+                    rawBrowseNewReleaseSongs = browseNewReleaseDirect
+                    if (browseNewReleaseDirect.isNotEmpty() || browseNewReleaseAlbums.isNotEmpty()) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val unpackedBrowseSongs = newReleasesRepository.unpackSingleReleaseTracks(
+                                albums = browseNewReleaseAlbums,
+                                hideExplicit = hideExplicit,
+                                hideVideoSongs = hideVideoSongs,
+                                hideYoutubeShorts = hideYoutubeShorts,
+                                maxAlbums = 4,
+                            )
+                            val enrichedBrowseSongs = newReleasesRepository.enrichWithReleaseDates(
+                                candidates = (browseNewReleaseDirect + unpackedBrowseSongs).distinctBy { it.id },
+                                maxToInspect = 24,
+                            )
+                            if (languageFeedGeneration.get() == generation && enrichedBrowseSongs.isNotEmpty()) {
+                                synchronized(this@HomeViewModel) {
+                                    rawBrowseNewReleaseSongs = enrichedBrowseSongs
+                                    publishDiscoverySections()
+                                }
+                            }
+                        }
+                    }
+                    rawBrowseChartCollections = langTrendingShelves
+                        .flatMap { it.items }
+                        .filterIsInstance<PlaylistItem>()
+                        .distinctBy { it.id }
+                    rawBrowsePlaylists = prioritized
+                        .flatMap { it.items }
+                        .filterIsInstance<PlaylistItem>()
+                        .distinctBy { it.id }
+                    rawBrowseArtists = ordered
+                        .flatMap { it.items }
+                        .filterIsInstance<ArtistItem>()
+                        .distinctBy { it.id }
+                    rawBrowseAlbums = ordered
+                        .flatMap { it.items }
+                        .filterIsInstance<AlbumItem>()
+                        .distinctBy { it.id }
+
+                    publishDiscoverySections()
+                    val excludeIds =
+                        recentlyPlayed.value.map { it.id }.toSet() +
+                            genreFeedSections.value.flatMap { section -> section.items.map { it.id } } +
+                            trendingSongs.value.map { it.id } +
+                            newReleaseSongs.value.map { it.id } +
+                            topChartCollections.value.map { it.id } +
+                            topPlaylists.value.map { it.id } +
+                            homePodcastShows.value.map { it.id }
+                    languageFeedSections.value = HomePersonalization.deduplicateSections(
+                        sections = prioritized,
+                        excludeIds = excludeIds,
+                    )
                 }
 
                 coroutineScope {
@@ -1052,7 +2396,7 @@ class HomeViewModel @Inject constructor(
                                 if (languageFeedGeneration.get() != generation) return@withPermit
 
                                 val code = lang.code.lowercase()
-                                val browseParams = languageBrowseParams[code]
+                                val browseParams = MusicLanguages.BROWSE_PARAMS[code]
 
                                 if (browseParams != null) {
                                     if (!force) {
@@ -1181,6 +2525,38 @@ class HomeViewModel @Inject constructor(
     }
 
     private var isHomeDataLoaded = false
+
+    fun refreshTrendingIfStale() {
+        if (!isHomeDataLoaded || isRefreshing.value) return
+        val nowMs = System.currentTimeMillis()
+        val trendingAgeMs = nowMs - lastTrendingRefreshMs
+        val newReleasesAgeMs = nowMs - lastNewReleasesRefreshMs
+        val trendingFresh = lastTrendingRefreshMs > 0L && trendingAgeMs < TRENDING_REFRESH_INTERVAL_MS
+        val newReleasesFresh = lastNewReleasesRefreshMs > 0L && newReleasesAgeMs < TRENDING_REFRESH_INTERVAL_MS
+        if (trendingFresh && newReleasesFresh) return
+        if (browseDiscoveryJob?.isActive == true) return
+        viewModelScope.launch(Dispatchers.IO) {
+            syncYouTubeLocaleFromPrefs()
+            val prefs = context.dataStore.data.first()
+            val hideExplicit = prefs[HideExplicitKey] ?: false
+            val hideVideoSongs = prefs[HideVideoSongsKey] ?: false
+            val hideYoutubeShorts = prefs[HideYoutubeShortsKey] ?: false
+            val languages = MusicLanguages.sanitize(prefs[MusicLanguagesKey] ?: emptySet())
+            val genres = MusicGenres.sanitize(prefs[MusicGenresKey] ?: emptySet())
+            discoveryBundleCache.clear()
+            browseDiscoveryJob?.cancel()
+            browseDiscoveryJob = viewModelScope.launch(Dispatchers.IO) {
+                loadDiscoveryBrowseSections(
+                    languages = languages,
+                    genres = genres,
+                    hideExplicit = hideExplicit,
+                    hideVideoSongs = hideVideoSongs,
+                    hideYoutubeShorts = hideYoutubeShorts,
+                    force = true,
+                )
+            }
+        }
+    }
 
     fun loadHomeData() {
         if (isHomeDataLoaded) return

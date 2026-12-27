@@ -5,6 +5,7 @@
 
 package com.gungun.music.ui.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,6 +60,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gungun.music.LocalNavController
 import com.gungun.music.R
+import com.gungun.music.ui.theme.LocalGungunGlass
 import kotlinx.coroutines.delay
 
 @Composable
@@ -71,6 +73,7 @@ fun DefaultDialog(
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val glass = LocalGungunGlass.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -78,7 +81,8 @@ fun DefaultDialog(
         Surface(
             modifier = Modifier.padding(24.dp),
             shape = AlertDialogDefaults.shape,
-            color = AlertDialogDefaults.containerColor,
+            color = glass.dialogSurfaceColor,
+            border = BorderStroke(1.dp, glass.glassBorderBrush),
             tonalElevation = AlertDialogDefaults.TonalElevation,
         ) {
             Column(
@@ -199,6 +203,7 @@ fun ListDialog(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    val glass = LocalGungunGlass.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -206,7 +211,8 @@ fun ListDialog(
         Surface(
             modifier = Modifier.padding(24.dp),
             shape = AlertDialogDefaults.shape,
-            color = AlertDialogDefaults.containerColor,
+            color = glass.dialogSurfaceColor,
+            border = BorderStroke(1.dp, glass.glassBorderBrush),
             tonalElevation = AlertDialogDefaults.TonalElevation,
         ) {
             Column(

@@ -2,6 +2,7 @@ package com.gungun.innertube
 
 import com.gungun.innertube.models.MediaInfo
 import com.gungun.innertube.models.ReturnYouTubeDislikeResponse
+import com.gungun.innertube.models.TrackReleaseMetadata
 import com.gungun.innertube.models.YouTubeClient
 import com.gungun.innertube.models.YouTubeLocale
 import com.gungun.innertube.models.response.NextResponse
@@ -475,6 +476,42 @@ class InnerTube(
                 viewCount = returnYouTubeDislikeResponse.viewCount,
                 like = returnYouTubeDislikeResponse.likes,
                 dislike = returnYouTubeDislikeResponse.dislikes,
+            )
+        }
+
+    suspend fun getTrackReleaseMetadata(videoId: String): Result<TrackReleaseMetadata> =
+        runCatching {
+            val response =
+                next(
+                    client = YouTubeClient.WEB,
+                    videoId = videoId,
+                    playlistId = null,
+                    playlistSetVideoId = null,
+                    index = null,
+                    params = null,
+                    continuation = null,
+                ).body<NextResponse>()
+
+            val baseForInfo =
+                response.contents.twoColumnWatchNextResults
+                    ?.results
+                    ?.results
+                    ?.content
+                    ?.find { it?.videoSecondaryInfoRenderer != null }
+                    ?.videoSecondaryInfoRenderer
+
+            val baseForTitle =
+                response.contents.twoColumnWatchNextResults
+                    ?.results
+                    ?.results
+                    ?.content
+                    ?.find { it?.videoPrimaryInfoRenderer != null }
+                    ?.videoPrimaryInfoRenderer
+
+            TrackReleaseMetadata(
+                videoId = videoId,
+                dateText = baseForTitle?.dateText?.simpleText,
+                descriptionText = baseForInfo?.attributedDescription?.content,
             )
         }
 }

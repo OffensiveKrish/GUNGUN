@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import com.gungun.music.ui.theme.LocalGungunGlass
 
 val LocalBottomSheetPageState = compositionLocalOf { BottomSheetPageState() }
 
@@ -61,6 +62,14 @@ fun BottomSheetPage(
 ) {
     val focusManager = LocalFocusManager.current
     val sheetState = rememberMaterialBottomSheetState(initialValue = SheetValue.Hidden)
+    val glass = LocalGungunGlass.current
+    val defaultElevationColor = MaterialTheme.colorScheme.surfaceColorAtElevation(NavigationBarDefaults.Elevation)
+    val effectiveBackground =
+        if (background == defaultElevationColor || background == MaterialTheme.colorScheme.surface) {
+            glass.menuSurfaceColor
+        } else {
+            background
+        }
 
     AnimatedBottomSheet(
         isVisible = state.isVisible,
@@ -69,7 +78,7 @@ fun BottomSheetPage(
             state.isVisible = false
         },
         sheetState = sheetState,
-        containerColor = background,
+        containerColor = effectiveBackground,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = {
             Box(

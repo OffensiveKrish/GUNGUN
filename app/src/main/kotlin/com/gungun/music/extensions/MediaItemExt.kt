@@ -44,6 +44,11 @@ fun MediaMetadata.toMediaItem(): MediaItem {
                 .setMediaType(MEDIA_TYPE_MUSIC)
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
+                .apply {
+                    if (resolvedMetadata.duration > 0) {
+                        setDurationMs(resolvedMetadata.duration * 1000L)
+                    }
+                }
                 .setExtras(Bundle().apply {
                     resolvedMetadata.thumbnailUrl?.let { putString("artwork_uri", it) }
                     if (resolvedMetadata.explicit) putLong(EXTRAS_KEY_IS_EXPLICIT, EXTRAS_VALUE_ATTRIBUTE_PRESENT)
@@ -74,6 +79,11 @@ fun MediaItem.withUpdatedMetadata(updatedMetadata: MediaMetadata): MediaItem {
                 .setArtworkUri(resolvedMetadata.thumbnailUrl?.toUri())
                 .setAlbumTitle(resolvedMetadata.album?.title)
                 .setAlbumArtist(resolvedMetadata.artists.firstOrNull()?.name)
+                .apply {
+                    if (resolvedMetadata.duration > 0) {
+                        setDurationMs(resolvedMetadata.duration * 1000L)
+                    }
+                }
                 .setExtras(Bundle().apply {
                     resolvedMetadata.thumbnailUrl?.let { putString("artwork_uri", it) }
                     if (resolvedMetadata.explicit) putLong(EXTRAS_KEY_IS_EXPLICIT, EXTRAS_VALUE_ATTRIBUTE_PRESENT)

@@ -91,6 +91,8 @@ import com.gungun.shazamkit.models.RecognitionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,6 +201,7 @@ fun RecognitionScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recognize_music)) },
@@ -221,6 +224,8 @@ fun RecognitionScreen(
                         )
                     }
                 },
+                modifier = Modifier.gungunAdaptiveTopBar(),
+                colors = gungunTopAppBarColors(),
             )
         },
     ) { paddingValues ->

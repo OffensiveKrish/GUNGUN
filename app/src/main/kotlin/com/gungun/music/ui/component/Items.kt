@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -58,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -120,6 +122,7 @@ import com.gungun.music.db.entities.Song
 import com.gungun.music.extensions.toMediaItem
 import com.gungun.music.models.MediaMetadata
 import com.gungun.music.playback.queues.LocalAlbumRadio
+import com.gungun.music.ui.theme.LocalGungunGlass
 import com.gungun.music.ui.utils.resize
 import com.gungun.music.utils.joinByBullet
 import com.gungun.music.utils.joinToArtistString
@@ -259,24 +262,27 @@ inline fun ListItem(
     isActive: Boolean = false,
     isAvailable: Boolean = true,
 ) {
+    val glass = LocalGungunGlass.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = if (isActive) {
             modifier // playing highlight
                 .height(ListItemHeight)
                 .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(
                     color = // selected active
-                        if (isSelected == true) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.secondaryContainer
+                        if (isSelected == true) glass.pillSelectedColor
+                        else glass.cardElevatedColor
                 )
+                .border(0.85.dp, glass.glassBorderBrush, RoundedCornerShape(12.dp))
         } else if (isSelected == true) {
             modifier // inactive selected
                 .height(ListItemHeight)
                 .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(color = MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.4f))
+                .clip(RoundedCornerShape(12.dp))
+                .background(color = glass.pillSelectedColor)
+                .border(0.85.dp, glass.glassBorderSubtleBrush, RoundedCornerShape(12.dp))
         } else {
             modifier // default
                 .height(ListItemHeight)
@@ -421,12 +427,15 @@ fun GridItem(
     ) {
         BoxWithConstraints(
             contentAlignment = Alignment.Center,
-            modifier = if (fillMaxWidth) {
-                Modifier.fillMaxWidth()
-            } else {
-                Modifier.height(gridHeight)
-            }
+            modifier = (
+                if (fillMaxWidth) {
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier.height(gridHeight)
+                }
+            )
                 .aspectRatio(thumbnailRatio)
+                .clipToBounds()
         ) {
             thumbnailContent()
         }
@@ -596,6 +605,7 @@ fun SongGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    showPlayOverlay: Boolean = true,
 ) = GridItem(
     title = {
         Text(
@@ -630,9 +640,9 @@ fun SongGridItem(
             isActive = isActive,
             isPlaying = isPlaying,
             shape = RoundedCornerShape(ThumbnailCornerRadius),
-            modifier = Modifier.size(gridHeight)
+            modifier = if (fillMaxWidth) Modifier.fillMaxSize() else Modifier.size(gridHeight)
         )
-        if (!isActive) {
+        if (!isActive && showPlayOverlay) {
             OverlayPlayButton(
                 visible = true
             )
@@ -1166,6 +1176,7 @@ fun YouTubeListItem(
             subtitle = when (item) {
                 is SongItem ->
                     joinByBullet(
+                        item.releaseDateText,
                         item.artists.joinToArtistString(artistSeparator) {
                             ArtistNameAliases.resolve(artistNameAliases, it.id, it.name)
                         },
@@ -1279,7 +1290,11 @@ fun YouTubeGridItem(
          val artistNameAliases = LocalArtistNameAliases.current
          val artistSeparator = " ${stringResource(R.string.and)} "
          val subtitle = when (item) {
-             is SongItem -> joinByBullet(item.artists.joinToArtistString(artistSeparator) { ArtistNameAliases.resolve(artistNameAliases, it.id, it.name) }, makeTimeString(item.duration?.times(1000L)))
+             is SongItem -> joinByBullet(
+                 item.releaseDateText,
+                 item.artists.joinToArtistString(artistSeparator) { ArtistNameAliases.resolve(artistNameAliases, it.id, it.name) },
+                 if (item.releaseDateText == null) makeTimeString(item.duration?.times(1000L)) else null,
+             )
              is AlbumItem -> joinByBullet(item.artists?.joinToArtistString(artistSeparator) { ArtistNameAliases.resolve(artistNameAliases, it.id, it.name) }, item.year?.toString())
             is ArtistItem -> null
             is PlaylistItem -> joinByBullet(item.author?.let { ArtistNameAliases.resolve(artistNameAliases, it.id, it.name) }, item.songCountText)
@@ -1307,6 +1322,7 @@ fun YouTubeGridItem(
             isActive = isActive,
             isPlaying = isPlaying,
             shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius),
+            thumbnailRatio = thumbnailRatio,
         )
 
         AlbumPlayButton(
@@ -1472,6 +1488,7 @@ fun ItemThumbnail(
     thumbnailRatio: Float = 1f
 ) {
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+    val glass = LocalGungunGlass.current
     
     Box(
         contentAlignment = Alignment.Center,
@@ -1479,6 +1496,7 @@ fun ItemThumbnail(
             .fillMaxSize()
             .aspectRatio(thumbnailRatio)
             .clip(shape)
+            .border(0.75.dp, glass.glassBorderSubtleBrush, shape)
     ) {
         if (albumIndex == null) {
             AsyncImage(
@@ -1489,9 +1507,9 @@ fun ItemThumbnail(
                     .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
                     .build(),
                 contentDescription = null,
-                contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                contentScale = if (cropAlbumArt || thumbnailRatio == 1f) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .clip(shape)
             )
         }
@@ -1554,12 +1572,14 @@ fun LocalThumbnail(
     thumbnailRatio: Float = 1f
 ) {
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
+    val glass = LocalGungunGlass.current
     
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .aspectRatio(thumbnailRatio)
             .clip(shape)
+            .border(0.75.dp, glass.glassBorderSubtleBrush, shape)
     ) {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
@@ -1680,7 +1700,7 @@ fun PlaylistThumbnail(
                 .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
                 .build(),
             contentDescription = null,
-            contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             placeholder = painterResource(R.drawable.queue_music),
             error = painterResource(R.drawable.queue_music),
             modifier = Modifier
@@ -1691,6 +1711,7 @@ fun PlaylistThumbnail(
             modifier = Modifier
                 .size(size)
                 .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
         ) {
             listOf(
                 Alignment.TopStart,
@@ -1707,12 +1728,13 @@ fun PlaylistThumbnail(
                         .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
                         .build(),
                     contentDescription = null,
-                    contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                    contentScale = ContentScale.Crop,
                     placeholder = painterResource(R.drawable.queue_music),
                     error = painterResource(R.drawable.queue_music),
                     modifier = Modifier
                         .align(alignment)
                         .size(size / 2)
+                        .clipToBounds()
                 )
             }
         }

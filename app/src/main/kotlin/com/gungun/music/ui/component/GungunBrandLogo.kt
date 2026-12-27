@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gungun.music.R
@@ -73,6 +74,8 @@ fun GungunWordmark(
     modifier: Modifier = Modifier,
     badgeSize: Dp = 30.dp,
     showBengaliSubtitle: Boolean = false,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    fontSize: TextUnit = 21.sp,
 ) {
     val appName = stringResource(R.string.app_name)
     Row(
@@ -87,11 +90,11 @@ fun GungunWordmark(
             Text(
                 text = "Gungun",
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 21.sp,
+                    fontSize = fontSize,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.6).sp,
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = textColor,
                 maxLines = 1,
             )
             Box(

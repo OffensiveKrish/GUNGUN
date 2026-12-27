@@ -5,12 +5,15 @@
 
 package com.gungun.music.ui.screens.search
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,19 +22,28 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.gungun.music.LocalPlayerAwareWindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +83,7 @@ import com.gungun.music.playback.queues.ListQueue
 import com.gungun.music.playback.queues.YouTubeQueue
 import com.gungun.music.ui.component.LocalMenuState
 import com.gungun.music.ui.component.YouTubeListItem
+import com.gungun.music.ui.theme.LocalGungunGlass
 import com.gungun.music.ui.menu.YouTubeAlbumMenu
 import com.gungun.music.ui.menu.YouTubeArtistMenu
 import com.gungun.music.ui.menu.YouTubePlaylistMenu
@@ -123,14 +136,82 @@ fun OnlineSearchScreen(
         }
     }
 
+    val glass = LocalGungunGlass.current
     LazyColumn(
         state = lazyListState,
-        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues(),
+        contentPadding =
+            LocalPlayerAwareWindowInsets.current
+                .union(WindowInsets.ime)
+                .only(WindowInsetsSides.Bottom)
+                .asPaddingValues(),
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background),
+                .background(if (pureBlack) Color.Black else Color.Transparent),
     ) {
+        // Compact Discover hub when search query is blank (keeps the 3-tab UI clean)
+        if (query.isBlank() && !viewState.isUrlQuery) {
+            item(key = "discover_shortcuts_strip") {
+                val shortcuts = listOf(
+                    Triple(R.string.new_releases, R.drawable.music_note, "new_release"),
+                    Triple(R.string.charts, R.drawable.trending_up, "charts_screen"),
+                    Triple(R.string.top_playlists, R.drawable.queue_music, "discover/top_playlists"),
+                    Triple(R.string.top_albums, R.drawable.library_music, "discover/top_albums"),
+                    Triple(R.string.trending_podcasts, R.drawable.mic, "discover/podcasts"),
+                    Triple(R.string.top_artists, R.drawable.artist, "discover/top_artists"),
+                    Triple(R.string.radio_label, R.drawable.radio, "discover/radio_stations"),
+                    Triple(R.string.mood_and_genres, R.drawable.discover_tune, "mood_and_genres"),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.discover),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(shortcuts, key = { it.third }) { (labelRes, iconRes, route) ->
+                            Surface(
+                                onClick = {
+                                    keyboardController?.hide()
+                                    navController.navigate(route)
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = glass.pillSurfaceColor,
+                                border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Show parsed URL item at the top if present
         if (viewState.isUrlQuery && viewState.parsedUrlItem != null) {
             item(key = "parsed_url_header") {

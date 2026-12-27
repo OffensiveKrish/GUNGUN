@@ -5,6 +5,7 @@
 
 package com.gungun.music.ui.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
+import com.gungun.music.ui.theme.LocalGungunGlass
 
 /**
  * A Material 3 Expressive style settings group component
@@ -45,6 +47,7 @@ fun Material3SettingsGroup(
     items: List<Material3SettingsItem>,
     useLowContrast: Boolean = false
 ) {
+    val glass = LocalGungunGlass.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -79,11 +82,12 @@ fun Material3SettingsGroup(
                     shape = shape,
                     colors = CardDefaults.cardColors(
                         containerColor = if (!useLowContrast) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            glass.cardSurfaceColor
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
+                            glass.cardElevatedColor
                         }
                     ),
+                    border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Material3SettingsItemRow(item = item)

@@ -36,10 +36,42 @@ class CoilBitmapLoader(
     private fun Bitmap.createIndependentCopy(): Bitmap {
         if (isRecycled) return createFallbackBitmap()
         return try {
-            val copy = createBitmap(width, height)
-            val canvas = android.graphics.Canvas(copy)
+            val sourceCopy = createBitmap(width, height)
+            val canvas = android.graphics.Canvas(sourceCopy)
             canvas.drawBitmap(this, 0f, 0f, null)
-            copy
+
+            val (topBar, bottomBar) =
+                ArtworkCropMath.detectVerticalLetterboxBars(sourceCopy.width, sourceCopy.height) { x, y ->
+                    sourceCopy.getPixel(x, y)
+                }
+            val cropRect =
+                ArtworkCropMath.computeSquareCropRect(
+                    width = sourceCopy.width,
+                    height = sourceCopy.height,
+                    topBarPx = topBar,
+                    bottomBarPx = bottomBar,
+                )
+
+            val cropped =
+                if (cropRect.size <= 0 ||
+                    (cropRect.left == 0 && cropRect.top == 0 &&
+                        cropRect.size == sourceCopy.width && cropRect.size == sourceCopy.height)
+                ) {
+                    sourceCopy
+                } else {
+                    Bitmap.createBitmap(sourceCopy, cropRect.left, cropRect.top, cropRect.size, cropRect.size).also {
+                        sourceCopy.recycle()
+                    }
+                }
+
+            val targetSize = ArtworkCropMath.targetOutputSize(cropped.width)
+            if (cropped.width > targetSize || cropped.height > targetSize) {
+                Bitmap.createScaledBitmap(cropped, targetSize, targetSize, true).also { scaled ->
+                    if (scaled !== cropped) cropped.recycle()
+                }
+            } else {
+                cropped
+            }
         } catch (e: Exception) {
             Timber.tag("CoilBitmapLoader").w(e, "Failed to create independent copy")
             createFallbackBitmap()

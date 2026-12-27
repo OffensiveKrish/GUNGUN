@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gungun.music.R
 import com.gungun.music.ui.screens.OptionStats
+import com.gungun.music.ui.theme.LocalGungunGlass
 
 @Composable
 fun <E> ChipsRow(
@@ -63,6 +65,16 @@ fun <E> ChipsRow(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
+    val glass = LocalGungunGlass.current
+    val effectiveContainerColor =
+        if (containerColor == MaterialTheme.colorScheme.surfaceContainer ||
+            containerColor == MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            glass.pillSurfaceColor
+        } else {
+            containerColor
+        }
+
     Row(
         modifier =
         modifier
@@ -73,15 +85,20 @@ fun <E> ChipsRow(
         Spacer(Modifier.width(12.dp))
 
         chips.forEach { (value, label) ->
+            val isSelected = currentValue == value
             FilterChip(
                 label = { Text(label) },
-                selected = currentValue == value,
+                selected = isSelected,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = containerColor,
+                    containerColor = effectiveContainerColor,
+                    selectedContainerColor = glass.pillSelectedColor,
                 ),
                 onClick = { onValueUpdate(value) },
                 shape = RoundedCornerShape(16.dp),
-                border = null
+                border = BorderStroke(
+                    width = 0.85.dp,
+                    brush = if (isSelected) glass.glassBorderBrush else glass.glassBorderSubtleBrush,
+                ),
             )
 
             Spacer(Modifier.width(8.dp))
@@ -102,6 +119,15 @@ fun <Int> ChoiceChipsRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     var expandIconDegree by remember { mutableFloatStateOf(0f) }
+    val glass = LocalGungunGlass.current
+    val effectiveContainerColor =
+        if (containerColor == MaterialTheme.colorScheme.surfaceContainer ||
+            containerColor == MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            glass.pillSurfaceColor
+        } else {
+            containerColor
+        }
     val rotationAnimation by animateFloatAsState(
         targetValue = expandIconDegree,
         animationSpec = tween(durationMillis = 400),
@@ -142,9 +168,9 @@ fun <Int> ChoiceChipsRow(
                     )
                 },
                 shape = RoundedCornerShape(16.dp),
-                border = null,
+                border = BorderStroke(0.85.dp, glass.glassBorderSubtleBrush),
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = containerColor,
+                    containerColor = effectiveContainerColor,
                     labelColor = MaterialTheme.colorScheme.onSurface
                 )
             )

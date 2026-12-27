@@ -110,6 +110,7 @@ import com.gungun.music.ui.menu.YouTubeAlbumMenu
 import com.gungun.music.ui.menu.YouTubeArtistMenu
 import com.gungun.music.ui.menu.YouTubePlaylistMenu
 import com.gungun.music.ui.menu.YouTubeSongMenu
+import com.gungun.music.ui.theme.LocalGungunGlass
 import com.gungun.music.utils.SearchRoutes
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.OnlineSearchViewModel
@@ -361,11 +362,12 @@ fun OnlineSearchResult(
         )
     }
 
+    val glass = LocalGungunGlass.current
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
+                .background(if (pureBlack) Color.Black else Color.Transparent)
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
     ) {
         // Google-style SearchBar with Material 3 design
@@ -425,16 +427,16 @@ fun OnlineSearchResult(
                         if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            glass.pillSurfaceColor
                         },
                     unfocusedContainerColor =
                         if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            glass.pillSurfaceColor
                         },
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = glass.glassBorderColor,
+                    unfocusedBorderColor = glass.glassBorderSubtleColor,
                 ),
             modifier =
                 Modifier

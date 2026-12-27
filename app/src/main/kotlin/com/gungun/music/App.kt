@@ -135,11 +135,21 @@ class App :
                 ?.takeUnless { it == SYSTEM_DEFAULT }
                 ?.let { Locale.forLanguageTag(it) }
                 ?: locale
+        val selectedMusicLangs =
+            com.gungun.music.models.MusicLanguages.sanitize(
+                settings[MusicLanguagesKey] ?: emptySet(),
+            )
+        val prefersIndianRegion =
+            effectiveAppLocale.country.equals("IN", ignoreCase = true) ||
+                locale.country.equals("IN", ignoreCase = true) ||
+                selectedMusicLangs.isEmpty() ||
+                selectedMusicLangs.any { com.gungun.music.models.MusicLanguages.getByCode(it) != null }
 
         YouTube.locale =
             YouTubeLocale(
                 gl =
                     settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
+                        ?: (if (prefersIndianRegion) "IN" else null)
                         ?: effectiveAppLocale.country.takeIf { it in CountryCodeToName }
                         ?: locale.country.takeIf { it in CountryCodeToName }
                         ?: "US",
@@ -275,12 +285,11 @@ class App :
 
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
-                .map { 
+                .map {
                     listOf(
                         it[ContentCountryKey] ?: "",
                         it[ContentLanguageKey] ?: "",
                         it[AppLanguageKey] ?: "",
-                        it[MusicLanguagesKey]?.joinToString(",") ?: ""
                     )
                 }
                 .distinctUntilChanged()
@@ -289,7 +298,6 @@ class App :
                     val contentCountry = settings[ContentCountryKey]
                     val contentLanguage = settings[ContentLanguageKey]
                     val appLanguage = settings[AppLanguageKey]
-                    val musicLanguages = settings[MusicLanguagesKey]
 
                     val systemLocale = Locale.getDefault()
                     val effectiveAppLocale =

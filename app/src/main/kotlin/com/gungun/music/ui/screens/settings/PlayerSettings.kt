@@ -58,6 +58,7 @@ import com.gungun.music.constants.HistoryDuration
 import com.gungun.music.constants.KeepScreenOn
 import com.gungun.music.constants.LoudnessLevel
 import com.gungun.music.constants.LoudnessLevelKey
+import com.gungun.music.constants.MediaNotificationLikeKey
 import com.gungun.music.constants.PauseOnMute
 import com.gungun.music.constants.PersistentQueueKey
 import com.gungun.music.constants.PersistentShuffleAcrossQueuesKey
@@ -93,6 +94,8 @@ import com.gungun.music.ui.component.encodeDayTimes
 import com.gungun.music.constants.SleepTimerFadeOutKey
 import com.gungun.music.constants.SleepTimerStopAfterCurrentSongKey
 import com.gungun.music.ui.utils.getLoudnessLevelLabel
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -221,6 +224,10 @@ fun PlayerSettings(
     )
     val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) = rememberPreference(
         ResumeOnBluetoothConnectKey,
+        defaultValue = false
+    )
+    val (mediaNotificationLike, onMediaNotificationLikeChange) = rememberPreference(
+        MediaNotificationLikeKey,
         defaultValue = false
     )
     val (keepScreenOn, onKeepScreenOnChange) = rememberPreference(
@@ -1166,6 +1173,27 @@ fun PlayerSettings(
                     onClick = { onResumeOnBluetoothConnectChange(!resumeOnBluetoothConnect) }
                 ),
                 Material3SettingsItem(
+                    icon = painterResource(R.drawable.favorite),
+                    title = { Text(stringResource(R.string.media_notification_like_title)) },
+                    description = { Text(stringResource(R.string.media_notification_like_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = mediaNotificationLike,
+                            onCheckedChange = onMediaNotificationLikeChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (mediaNotificationLike) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onMediaNotificationLikeChange(!mediaNotificationLike) }
+                ),
+                Material3SettingsItem(
                     icon = painterResource(R.drawable.screenshot),
                     title = { Text(stringResource(R.string.keep_screen_on_when_player_is_expanded)) },
                     trailingContent = {
@@ -1202,6 +1230,8 @@ fun PlayerSettings(
                     contentDescription = null
                 )
             }
-        }
+        },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

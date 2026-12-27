@@ -60,6 +60,8 @@ import com.gungun.music.ui.component.Material3SettingsGroup
 import com.gungun.music.ui.component.Material3SettingsItem
 import com.gungun.music.ui.component.TextFieldDialog
 import com.gungun.music.utils.rememberPreference
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -667,5 +669,7 @@ fun AiSettings(navController: NavController) {
                 )
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

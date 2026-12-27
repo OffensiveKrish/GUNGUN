@@ -7,17 +7,20 @@ package com.gungun.music.ui.theme
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
@@ -33,13 +36,20 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
+import java.util.Calendar
 
-val DefaultThemeColor = Color(0xFFD92B5A)
+val DefaultThemeColor = Color(0xFF8B5CF6)
+const val LEGACY_PINK_DEFAULT_ARGB: Int = 0xFFD92B5A.toInt()
 val BrandAccentRose = Color(0xFFF23A60)
 val BrandAccentCrimson = Color(0xFF9F1239)
 val BrandAccentPlum = Color(0xFF26092C)
 
+fun resolveSelectedThemeColor(savedArgb: Int): Color =
+    if (savedArgb == LEGACY_PINK_DEFAULT_ARGB) DefaultThemeColor else Color(savedArgb)
+
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalReducedMotion = compositionLocalOf { false }
+val LocalGungunThemeSeed = compositionLocalOf { DefaultThemeColor }
 
 val GungunTypography = Typography(
     displayLarge = TextStyle(
@@ -143,25 +153,51 @@ val GungunShapes = Shapes(
 )
 
 @Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            val scale = Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+            scale == 0f
+        }.getOrDefault(false)
+    }
+}
+
+fun complementaryThemeColor(primary: Color): Color {
+    val hsv = PlayerColorExtractor.rgbToHsv(primary)
+    val hue = (hsv[0] + 34f) % 360f
+    val sat = hsv[1].coerceIn(0.46f, 0.88f)
+    val value = hsv[2].coerceIn(0.70f, 0.96f)
+    return PlayerColorExtractor.hsvToColor(hue, sat, value)
+}
+
+@Composable
 fun GungunTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
+    timePeriod: TimeOfDayPeriod = remember {
+        TimeOfDayPeriod.fromHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+    },
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val useSystemDynamicColor = (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    val reducedMotion = rememberReducedMotion()
+    val animatedSeedColor by animateColorAsState(
+        targetValue = themeColor,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 520),
+        label = "gungunThemeSeed",
+    )
 
-    val baseColorScheme = if (useSystemDynamicColor) {
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        rememberDynamicColorScheme(
-            seedColor = themeColor,
-            isDark = darkTheme,
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-            style = PaletteStyle.TonalSpot
-        )
-    }
+    val baseColorScheme = rememberDynamicColorScheme(
+        seedColor = animatedSeedColor,
+        isDark = darkTheme,
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        style = PaletteStyle.TonalSpot,
+    )
 
     val colorScheme = remember(baseColorScheme, pureBlack, darkTheme) {
         if (darkTheme && pureBlack) {
@@ -171,7 +207,21 @@ fun GungunTheme(
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+    val glassTokens = remember(colorScheme, timePeriod, darkTheme, pureBlack) {
+        resolveGungunGlassTokens(
+            colorScheme = colorScheme,
+            timePeriod = timePeriod,
+            isDark = darkTheme,
+            pureBlack = pureBlack,
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalReducedMotion provides reducedMotion,
+        LocalGungunThemeSeed provides animatedSeedColor,
+        LocalGungunGlass provides glassTokens,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = GungunTypography,
@@ -181,13 +231,11 @@ fun GungunTheme(
     }
 }
 
-fun Bitmap.extractThemeColor(): Color = Color(
-    Palette.from(this)
-        .maximumColorCount(8)
-        .generate()
-        .rankedColors(1, DefaultThemeColor.toArgb())
-        .first()
-)
+fun Bitmap.extractThemeColor(fallbackColor: Color = DefaultThemeColor): Color =
+    PlayerColorExtractor.extractSeedColor(
+        bitmap = this,
+        fallbackColor = fallbackColor,
+    )
 
 internal fun Palette.rankedColors(
     desiredColorCount: Int,

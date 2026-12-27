@@ -69,6 +69,7 @@ import com.gungun.music.models.toMediaMetadata
 import com.gungun.music.playback.queues.ListQueue
 import com.gungun.music.playback.queues.YouTubeQueue
 import com.gungun.music.ui.component.ChipsRow
+import com.gungun.music.ui.component.DefaultDialog
 import com.gungun.music.ui.component.EmptyPlaceholder
 import com.gungun.music.ui.component.HideOnScrollFAB
 import com.gungun.music.ui.component.IconButton
@@ -79,11 +80,15 @@ import com.gungun.music.ui.component.YouTubeListItem
 import com.gungun.music.ui.menu.SelectionMediaMetadataMenu
 import com.gungun.music.ui.menu.SongMenu
 import com.gungun.music.ui.menu.YouTubeSongMenu
+import com.gungun.music.ui.theme.LocalGungunGlass
 import com.gungun.music.ui.utils.backToMain
 import com.gungun.music.utils.rememberPreference
 import com.gungun.music.viewmodels.DateAgo
 import com.gungun.music.viewmodels.HistoryViewModel
+import androidx.compose.material3.TextButton
 import java.time.format.DateTimeFormatter
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -132,11 +137,40 @@ fun HistoryScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
+    var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
+
     val historySource by viewModel.historySource.collectAsStateWithLifecycle()
 
     val historyPage by viewModel.historyPage.collectAsStateWithLifecycle()
 
     val events by viewModel.events.collectAsStateWithLifecycle()
+
+    if (showClearHistoryDialog) {
+        DefaultDialog(
+            onDismiss = { showClearHistoryDialog = false },
+            content = {
+                Text(
+                    text = stringResource(R.string.clear_listen_history_confirm),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            buttons = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+                TextButton(
+                    onClick = {
+                        showClearHistoryDialog = false
+                        database.query {
+                            clearListenHistory()
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val isLoggedIn =
@@ -262,7 +296,7 @@ fun HistoryScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.background),
+                                    .background(LocalGungunGlass.current.barSurfaceColor),
                         )
                     }
 
@@ -340,7 +374,7 @@ fun HistoryScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface),
+                                    .background(LocalGungunGlass.current.barSurfaceColor),
                         )
                     }
 
@@ -558,6 +592,16 @@ fun HistoryScreen(
                     )
                 }
             } else if (!isSearching) {
+                if (events.isNotEmpty() && historySource == HistorySource.LOCAL) {
+                    IconButton(
+                        onClick = { showClearHistoryDialog = true },
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.delete_history),
+                            contentDescription = stringResource(R.string.clear_listen_history),
+                        )
+                    }
+                }
                 IconButton(
                     onClick = { isSearching = true },
                 ) {
@@ -568,5 +612,7 @@ fun HistoryScreen(
                 }
             }
         },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }

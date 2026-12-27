@@ -26,6 +26,8 @@ import com.gungun.music.ui.component.IconButton
 import com.gungun.music.ui.component.IntegrationCard
 import com.gungun.music.ui.component.IntegrationCardItem
 import com.gungun.music.ui.utils.backToMain
+import com.gungun.music.ui.theme.gungunAdaptiveTopBar
+import com.gungun.music.ui.theme.gungunTopAppBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +78,8 @@ fun IntegrationScreen(
                     contentDescription = null,
                 )
             }
-        }
+        },
+        modifier = Modifier.gungunAdaptiveTopBar(),
+        colors = gungunTopAppBarColors(),
     )
 }
